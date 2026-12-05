@@ -46,6 +46,11 @@ final class CourseTemplates
 				__('Lesson page: course context, content, previous / next, course outline.', 'lms4wp'),
 				Lesson::POST_TYPE,
 			],
+			'taxonomy-lms_tag' => [
+				__('Course Tag', 'lms4wp'),
+				__('Course tag landing: hero, explanation from tags/<slug>.md, courses and lessons, interview, practice, materials.', 'lms4wp'),
+				'',
+			],
 			'author' => [
 				__('Author', 'lms4wp'),
 				__('Author page: profile and bio from authors/<login>.md, courses, articles.', 'lms4wp'),

@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/4wpdev/lms4wp
  * Description: LMS platform for learning your favorite programming language. WordPress plugin for educational courses and skill development.
  * Tags: lms, learning, courses, education, woocommerce, mcp, ai
- * Version: 1.18.0
+ * Version: 1.19.0
  * Author: 4wp.dev
  * Author URI: https://4wp.dev
  * Text Domain: lms4wp
@@ -27,7 +27,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('LMS4WP_VERSION', '1.18.0');
+define('LMS4WP_VERSION', '1.19.0');
 define('LMS4WP_PATH', plugin_dir_path(__FILE__));
 define('LMS4WP_URL', plugin_dir_url(__FILE__));
 define('LMS4WP_BASENAME', plugin_basename(__FILE__));
@@ -251,6 +251,7 @@ class Plugin
 		Frontend\CourseLlms::init();
 		Admin\CourseDataPanel::init();
 		Blocks\AuthorBlocks::init();
+		Blocks\TagBlocks::init();
 		Frontend\LessonToc::init();
 		Integrations\AdvancedCodeTerminal::init();
 		Integrations\AdvancedCodeIde::init();
@@ -313,6 +314,7 @@ class Plugin
 		if (defined('WP_CLI') && WP_CLI && class_exists('ForWP\LMS\CLI\CourseCommand')) {
 			\WP_CLI::add_command('lms4wp course', CLI\CourseCommand::class);
 			\WP_CLI::add_command('lms4wp author', CLI\AuthorCommand::class);
+			\WP_CLI::add_command('lms4wp tag', CLI\TagCommand::class);
 		}
 	}
 }
