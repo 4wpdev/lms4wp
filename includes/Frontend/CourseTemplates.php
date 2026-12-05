@@ -46,6 +46,11 @@ final class CourseTemplates
 				__('Lesson page: course context, content, previous / next, course outline.', 'lms4wp'),
 				Lesson::POST_TYPE,
 			],
+			'author' => [
+				__('Author', 'lms4wp'),
+				__('Author page: profile and bio from authors/<login>.md, courses, articles.', 'lms4wp'),
+				'',
+			],
 			'single-' . Module::POST_TYPE => [
 				__('Single Module', 'lms4wp'),
 				__('Module page: key message and lessons; aside — short video, continue, other modules.', 'lms4wp'),
@@ -62,7 +67,7 @@ final class CourseTemplates
 				'title'       => $title,
 				'description' => $description,
 				'content'     => (string) file_get_contents($file),
-				'post_types'  => [$post_type],
+				'post_types'  => $post_type !== '' ? [$post_type] : [],
 			]);
 		}
 	}

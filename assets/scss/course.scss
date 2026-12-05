@@ -2156,3 +2156,123 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 		font-size: 0.875rem;
 	}
 }
+
+// Author page.
+.lms4wp-author-page {
+	padding: 3rem 1.5rem 4rem;
+}
+
+.lms4wp-author {
+	&__head {
+		display: grid;
+		grid-template-columns: 128px 1fr;
+		gap: 1.75rem;
+		align-items: center;
+
+		@media (max-width: 600px) {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	&__photo {
+		display: block;
+		width: 128px;
+		height: 128px;
+		object-fit: cover;
+	}
+
+	&__name {
+		margin: 0;
+		font-size: clamp(1.75rem, 1.3rem + 1.2vw, 2.25rem);
+		line-height: 1.2;
+	}
+
+	&__job {
+		margin: 0.35rem 0 0;
+		color: var(--lms4wp-accent, #{$primary});
+		font-weight: 600;
+	}
+
+	&__summary {
+		margin: 0.75rem 0 0;
+		color: $muted;
+	}
+
+	&__links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 1rem;
+	}
+
+	&__link {
+		display: inline-flex;
+		gap: 0.4rem;
+		align-items: center;
+		padding: 0.35rem 0.75rem;
+		border: 1px solid $border;
+		color: $contrast;
+		font-size: 0.9375rem;
+		text-decoration: none;
+
+		&:hover {
+			border-color: $primary;
+			color: $primary;
+		}
+	}
+
+	&__bio {
+		margin-top: 2rem;
+	}
+
+	&__topics {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 1.5rem 0 0;
+		padding: 0;
+		list-style: none;
+
+		li {
+			padding: 0.25rem 0.65rem;
+			background: $surface-2;
+			font-size: 0.875rem;
+		}
+	}
+}
+
+.lms4wp-author-posts {
+	&__heading {
+		margin: 3rem 0 1rem;
+		font-size: 1.5rem;
+	}
+
+	.wp-block-post-template {
+		display: grid;
+		gap: 0;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+
+		> li {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.25rem 1rem;
+			align-items: baseline;
+			justify-content: space-between;
+			margin: 0;
+			padding: 0.75rem 0;
+			border-bottom: 1px solid $border;
+		}
+	}
+
+	.wp-block-post-title {
+		margin: 0;
+		font-size: 1.0625rem;
+	}
+
+	.wp-block-post-date {
+		color: $muted;
+		font-size: 0.875rem;
+	}
+}

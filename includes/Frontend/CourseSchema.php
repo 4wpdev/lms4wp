@@ -80,21 +80,7 @@ final class CourseSchema
 		}
 
 		if ($course['author'] instanceof \WP_User) {
-			$user = $course['author'];
-			$person = [
-				'@type' => 'Person',
-				'name'  => $user->display_name,
-				'url'   => get_author_posts_url($user->ID),
-			];
-			$bio = trim((string) get_user_meta($user->ID, 'description', true));
-			if ($bio !== '') {
-				$person['description'] = $bio;
-			}
-			$same_as = array_values(array_filter(array_merge($course['author_same_as'], [(string) $user->user_url])));
-			if ($same_as) {
-				$person['sameAs'] = array_values(array_unique($same_as));
-			}
-			$data['author'] = $person;
+			$data['author'] = \ForWP\LMS\Content\AuthorProfile::person($course['author']->ID, $course['author_same_as']);
 		}
 
 		$levels = wp_get_post_terms($post->ID, 'lms_level', ['fields' => 'names']);

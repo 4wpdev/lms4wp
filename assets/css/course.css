@@ -1761,4 +1761,106 @@ a:hover .lms4wp-related-card__title {
   font-size: 0.875rem;
 }
 
+.lms4wp-author-page {
+  padding: 3rem 1.5rem 4rem;
+}
+
+.lms4wp-author__head {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 1.75rem;
+  align-items: center;
+}
+@media (max-width: 600px) {
+  .lms4wp-author__head {
+    grid-template-columns: 1fr;
+  }
+}
+.lms4wp-author__photo {
+  display: block;
+  width: 128px;
+  height: 128px;
+  object-fit: cover;
+}
+.lms4wp-author__name {
+  margin: 0;
+  font-size: clamp(1.75rem, 1.3rem + 1.2vw, 2.25rem);
+  line-height: 1.2;
+}
+.lms4wp-author__job {
+  margin: 0.35rem 0 0;
+  color: var(--lms4wp-accent, var(--wp--preset--color--primary, #0073aa));
+  font-weight: 600;
+}
+.lms4wp-author__summary {
+  margin: 0.75rem 0 0;
+  color: #5f6368;
+}
+.lms4wp-author__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.lms4wp-author__link {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
+  color: var(--wp--preset--color--contrast, #1a1a1a);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+.lms4wp-author__link:hover {
+  border-color: var(--wp--preset--color--primary, #0073aa);
+  color: var(--wp--preset--color--primary, #0073aa);
+}
+.lms4wp-author__bio {
+  margin-top: 2rem;
+}
+.lms4wp-author__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lms4wp-author__topics li {
+  padding: 0.25rem 0.65rem;
+  background: var(--wp--preset--color--gray-100, #f3f4f6);
+  font-size: 0.875rem;
+}
+
+.lms4wp-author-posts__heading {
+  margin: 3rem 0 1rem;
+  font-size: 1.5rem;
+}
+.lms4wp-author-posts .wp-block-post-template {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lms4wp-author-posts .wp-block-post-template > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
+}
+.lms4wp-author-posts .wp-block-post-title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.lms4wp-author-posts .wp-block-post-date {
+  color: #5f6368;
+  font-size: 0.875rem;
+}
+
 /*# sourceMappingURL=course.css.map */

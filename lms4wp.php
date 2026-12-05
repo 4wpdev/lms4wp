@@ -250,6 +250,7 @@ class Plugin
 		Frontend\CourseSchema::init();
 		Frontend\CourseLlms::init();
 		Admin\CourseDataPanel::init();
+		Blocks\AuthorBlocks::init();
 		Frontend\LessonToc::init();
 		Integrations\AdvancedCodeTerminal::init();
 		Integrations\AdvancedCodeIde::init();
@@ -311,6 +312,7 @@ class Plugin
 
 		if (defined('WP_CLI') && WP_CLI && class_exists('ForWP\LMS\CLI\CourseCommand')) {
 			\WP_CLI::add_command('lms4wp course', CLI\CourseCommand::class);
+			\WP_CLI::add_command('lms4wp author', CLI\AuthorCommand::class);
 		}
 	}
 }
