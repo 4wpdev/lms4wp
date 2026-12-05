@@ -131,7 +131,7 @@ status: draft
 ```
 
 - `commands` — формат профілю 4wp-advanced-code (`command` або `pattern`, непорожній `output`).
-- Сценарій зі станом (модуль 1 — зразок): `state` (початковий стан), `persist: "session"`, у командах — `pattern` зі змінними `{value}`, `example`, `variants` з `when`, `set`, `reset`. Пам'ять спільна для всіх уроків розділу (`stateKey` = курс + модуль). Формат — `4wp-advanced-code/docs/hooks.md`.
+- Сценарій зі станом (модуль 1 — зразок): `state` (початковий стан), `persist: "session"`, у командах — `pattern` зі змінними `{value}`, `example`, `variants` з `when`, `set`, `reset`. Пам'ять спільна для всіх уроків розділу (`stateKey` = курс + модуль). Формат — `4wp-advanced-code/docs/tools/03-terminal/hooks.md`.
 - Ключ у `lessons` — ім'я файлу уроку без `.md`.
 - Сайдбар: «This lesson» — команди уроку, «Chapter» — решта; працюють усі команди чаптера.
 - ```` ```terminal ```` з `profile: <slug>` — звичайний профіль 4wp-advanced-code (без чаптера).

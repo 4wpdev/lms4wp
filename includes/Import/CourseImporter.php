@@ -13,6 +13,8 @@ use ForWP\LMS\PostTypes\Lesson;
 use ForWP\LMS\PostTypes\Module;
 use ForWP\LMS\Content\CourseCompletion;
 use ForWP\LMS\Content\CourseStructure;
+use ForWP\LMS\Content\CourseData;
+use ForWP\LMS\Content\CourseRelations;
 use ForWP\LMS\Content\PromoVideo;
 
 // Prevent direct access
@@ -27,6 +29,7 @@ final class CourseImporter
 	const META_SOURCE_COMMIT = '_lms4wp_source_commit';
 	const META_TERMINAL      = '_lms4wp_terminal'; // On the module post (ADR 0006, 0008).
 	const META_IDE           = '_lms4wp_ide'; // On the module post (ADR 0010).
+	const META_GRAPHQL       = '_lms4wp_graphql'; // On the lesson post: GraphQL Terminal profile (graphql/<lesson>.json).
 	const META_COURSE_ID     = '_lms4wp_course_id';
 	const META_ORDER         = '_lms4wp_order';
 	const META_IMAGE_SOURCE  = '_lms4wp_image_source'; // On the attachment: package path of the image.
@@ -42,6 +45,7 @@ final class CourseImporter
 	const MODULE_PAGE_FILE = 'module.md'; // Public module page (landing); requirements.md stays internal.
 	const TERMINAL_FILE = 'terminal.json';
 	const IDE_FILE      = 'ide.json';
+	const GRAPHQL_DIR   = 'graphql';
 	const STATUSES    = ['draft', 'pending', 'private', 'publish'];
 
 	/** @var callable(string): void */
@@ -127,7 +131,8 @@ final class CourseImporter
 				// Guest access (ADR 0003): front-matter "guest_lessons" → course setting.
 				(isset($course['doc']['meta']['guest_lessons'])
 					? ['_lms4wp_guest_lessons' => absint($course['doc']['meta']['guest_lessons'])]
-					: []) + $this->seoMetaFor($course['doc']['meta']) + PromoVideo::metaFrom($course['doc']['meta']),
+					: []) + $this->seoMetaFor($course['doc']['meta']) + PromoVideo::metaFrom($course['doc']['meta'])
+					+ CourseRelations::metaFrom($course['doc']['meta']) + CourseData::metaFrom($course['doc']['meta']),
 				$this->termsFor($course['doc']['meta'])
 			);
 			if (is_wp_error($course_id)) {
@@ -218,6 +223,7 @@ final class CourseImporter
 				[
 					self::META_COURSE_ID => $course_id,
 					self::META_ORDER     => $lesson['order'],
+					self::META_GRAPHQL   => $lesson['graphql'] ?? '',
 				] + $this->seoMetaFor($lesson['doc']['meta']),
 				$this->termsFor($lesson['doc']['meta'])
 			);
@@ -591,6 +597,20 @@ final class CourseImporter
 					return $lesson_doc;
 				}
 				$lesson_slug = sanitize_title($lesson_doc['meta']['slug'] ?? pathinfo($name, PATHINFO_FILENAME));
+				// Lesson GraphQL Terminal: <module>/graphql/<lesson file>.json (fence ```graphql-terminal```).
+				$graphql = null;
+				$graphql_file = $key . '/' . self::GRAPHQL_DIR . '/' . pathinfo($name, PATHINFO_FILENAME) . '.json';
+				if (in_array($graphql_file, $files, true)) {
+					$raw_gql = $reader->read($graphql_file);
+					if (is_wp_error($raw_gql)) {
+						return $raw_gql;
+					}
+					$graphql = json_decode($raw_gql, true);
+					if (!is_array($graphql) || empty($graphql['steps']) || !is_array($graphql['steps'])) {
+						return new \WP_Error('lms4wp_import_graphql', sprintf('%s: invalid JSON or no "steps".', $graphql_file));
+					}
+					$lesson_doc['hash'] = sha1($lesson_doc['hash'] . '|' . sha1($raw_gql));
+				}
 				$lessons[] = [
 					'source' => $slug . '/' . $key . '/' . $name,
 					'title'  => $lesson_doc['meta']['title'] ?? $lesson_slug,
@@ -598,6 +618,7 @@ final class CourseImporter
 					'module' => $key,
 					'order'  => $number * 100 + $lesson_number,
 					'doc'    => $lesson_doc,
+					'graphql' => $graphql,
 				];
 			}
 		}

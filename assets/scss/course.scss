@@ -55,6 +55,7 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 		position: relative;
 		z-index: 2;
 		padding-top: 3rem;
+		padding-bottom: 3rem;
 	}
 }
 
@@ -721,7 +722,7 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 
 	h1.lms4wp-lesson__title {
 		margin: 1rem 0 0;
-		font-size: clamp(1.625rem, 1.2rem + 1.2vw, 2.25rem);
+		font-size: clamp(1.5rem, 1.15rem + 0.9vw, 1.875rem);
 		line-height: 1.2;
 		letter-spacing: -0.01em;
 	}
@@ -775,10 +776,20 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 		// FAQ (4wp-faq + core accordion): compact Q&A list.
 		.wp-block-accordion {
 			border-top: 1px solid $border;
+
+			// No block gap between questions: lines separate them.
+			> * + * {
+				margin-block-start: 0;
+			}
 		}
 
 		.wp-block-accordion-item {
+			margin: 0;
 			border-bottom: 1px solid $border;
+
+			> * {
+				margin-block: 0;
+			}
 		}
 
 		h3.wp-block-accordion-heading {
@@ -793,7 +804,7 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 			justify-content: space-between;
 			gap: 1rem;
 			width: 100%;
-			padding: 1rem 0;
+			padding: 0.85rem 0;
 			border: 0;
 			background: none;
 			color: $contrast;
@@ -815,7 +826,7 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 		}
 
 		.wp-block-accordion-panel {
-			padding: 0 0 1rem;
+			padding: 0 0 0.85rem;
 			color: $muted;
 
 			p {
@@ -905,6 +916,11 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 // "Mark as completed" / sign-in panel.
 .lms4wp-lesson-complete {
 	margin-top: 3rem;
+
+	// Beats the layout block gap of the parent column (wp-container-* > * + *).
+	.lms4wp-lesson & {
+		margin-block-start: 2.5rem;
+	}
 
 	.wp-block-buttons {
 		display: flex;
@@ -1335,6 +1351,193 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 			padding: 0;
 			border-top: 0;
 			list-style: none;
+		}
+	}
+
+	&__list {
+		display: grid;
+		gap: 0.75rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+}
+
+// Lesson card (module page).
+.lms4wp-lesson-card {
+	a {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		gap: 1rem;
+		align-items: start;
+		padding: 1rem 1.25rem;
+		border: 1px solid $border;
+		background: $base;
+		color: $contrast;
+		text-decoration: none;
+		transition: border-color 0.15s, box-shadow 0.15s;
+	}
+
+	a:hover {
+		border-color: $primary;
+		box-shadow: 0 2px 10px rgb(0 0 0 / 6%);
+	}
+
+	&__number {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.75rem;
+		height: 2.75rem;
+		padding: 0 0.5rem;
+		background: $surface-2;
+		color: $primary;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	&__body {
+		display: grid;
+		gap: 0.35rem;
+		min-width: 0;
+	}
+
+	&__title {
+		font-size: 1.0625rem;
+		font-weight: 600;
+		line-height: 1.35;
+	}
+
+	a:hover &__title {
+		color: $primary;
+	}
+
+	&__desc {
+		color: $muted;
+		font-size: 0.9375rem;
+		line-height: 1.5;
+	}
+
+	&__facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem 1rem;
+		color: $muted;
+		font-size: 0.8125rem;
+	}
+
+	&__fact {
+		display: inline-flex;
+		gap: 0.3rem;
+		align-items: center;
+	}
+
+	&__state {
+		align-self: end;
+		color: $muted;
+	}
+
+	&.is-completed &__state,
+	&.is-completed &__number {
+		color: $success;
+	}
+
+	&.is-locked a {
+		background: $surface;
+	}
+
+	&.is-locked &__state {
+		opacity: 0.7;
+	}
+}
+
+// Nearest courses (module page end, guests).
+.lms4wp-module-related {
+	margin-top: 3rem;
+	padding-top: 2rem;
+	border-top: 1px solid $border;
+
+	&__heading {
+		margin: 0 0 1rem;
+		font-size: 1.5rem;
+	}
+
+	&__list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 1rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+}
+
+.lms4wp-related-card {
+	a {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		overflow: hidden;
+		border: 1px solid $border;
+		background: $base;
+		color: $contrast;
+		text-decoration: none;
+		transition: border-color 0.15s, box-shadow 0.15s;
+	}
+
+	a:hover {
+		border-color: $primary;
+		box-shadow: 0 2px 10px rgb(0 0 0 / 6%);
+	}
+
+	&__image {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 16 / 9;
+		object-fit: cover;
+
+		&.is-placeholder {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background: $surface-2;
+			color: $muted;
+		}
+	}
+
+	&__body {
+		display: grid;
+		gap: 0.4rem;
+		padding: 0.9rem 1rem 1rem;
+	}
+
+	&__title {
+		font-weight: 600;
+		line-height: 1.35;
+	}
+
+	a:hover &__title {
+		color: $primary;
+	}
+
+	&__desc {
+		color: $muted;
+		font-size: 0.875rem;
+		line-height: 1.5;
+	}
+
+	&__facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		color: $muted;
+		font-size: 0.8125rem;
+
+		span {
+			display: inline-flex;
+			gap: 0.3rem;
+			align-items: center;
 		}
 	}
 }
@@ -1884,4 +2087,72 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 // Hero / card buttons row: retake confirmation takes a full line.
 .lms4wp-course-join .wp-block-buttons:has(.lms4wp-retake[open]) {
 	flex-wrap: wrap;
+}
+
+// Course stack: tools / language / methodology, GitHub, articles and videos.
+.lms4wp-course-stack {
+	margin-top: 3rem;
+
+	&__heading {
+		margin: 0 0 1rem;
+		font-size: 1.5rem;
+	}
+
+	&__chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	&__chip {
+		display: inline-flex;
+		gap: 0.4rem;
+		align-items: center;
+		padding: 0.4rem 0.8rem;
+		border: 1px solid $border;
+		color: $contrast;
+		font-size: 0.9375rem;
+		text-decoration: none;
+
+		&:hover {
+			border-color: var(--lms4wp-accent, #{$primary});
+			color: var(--lms4wp-accent, #{$primary});
+		}
+	}
+
+	&__groups {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: 1.5rem;
+		margin-top: 1.5rem;
+	}
+
+	&__title {
+		margin: 0 0 0.5rem;
+		font-weight: 600;
+	}
+
+	&__group ul {
+		display: grid;
+		gap: 0.4rem;
+		margin: 0;
+		padding-left: 1.1rem;
+	}
+}
+
+// Lesson cover above the content.
+.lms4wp-lesson-cover {
+	margin-top: 1.5rem;
+
+	img {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	figcaption {
+		margin-top: 0.5rem;
+		color: $muted;
+		font-size: 0.875rem;
+	}
 }

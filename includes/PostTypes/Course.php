@@ -211,18 +211,9 @@ class Course
 		wp_nonce_field('lms4wp_course_meta', 'lms4wp_course_meta_nonce');
 
 		$woocommerce_product_id = get_post_meta($post->ID, '_lms4wp_woocommerce_product_id', true);
-		$prerequisites = get_post_meta($post->ID, '_lms4wp_prerequisites', true);
 		$guest_lessons = \ForWP\LMS\Content\LessonAccess::guestLessons($post->ID);
-		$prerequisites = is_array($prerequisites) ? $prerequisites : [];
-
-		// Get all courses for prerequisites dropdown
-		$all_courses = get_posts([
-			'post_type'      => self::POST_TYPE,
-			'posts_per_page' => -1,
-			'post__not_in'    => [$post->ID],
-			'orderby'         => 'title',
-			'order'           => 'ASC',
-		]);
+		// Guest access and prerequisites come from the course Markdown (front-matter) only: read-only here.
+		$prerequisites = \ForWP\LMS\Content\CourseRelations::prerequisites($post->ID);
 		?>
 		<table class="form-table">
 			<tr>
@@ -232,9 +223,9 @@ class Course
 					</label>
 				</th>
 				<td>
-					<input type="number" name="lms4wp_guest_lessons" id="lms4wp_guest_lessons" value="<?php echo esc_attr((string) $guest_lessons); ?>" min="0" step="1" class="small-text" />
+					<strong><?php echo esc_html((string) $guest_lessons); ?></strong>
 					<p class="description">
-						<?php esc_html_e('How many first lessons are open without sign-in. 0 — none. Hub front-matter "guest_lessons" overwrites this on import.', 'lms4wp'); ?>
+						<?php esc_html_e('First lessons open without sign-in. Set by front-matter "guest_lessons" in the course Markdown.', 'lms4wp'); ?>
 					</p>
 				</td>
 			</tr>
@@ -278,15 +269,13 @@ class Course
 					</label>
 				</th>
 				<td>
-					<select name="lms4wp_prerequisites[]" id="lms4wp_prerequisites" multiple="multiple" style="width: 100%; min-height: 100px;">
-						<?php foreach ($all_courses as $course) : ?>
-							<option value="<?php echo esc_attr($course->ID); ?>" <?php selected(in_array($course->ID, $prerequisites, true)); ?>>
-								<?php echo esc_html($course->post_title); ?>
-							</option>
-						<?php endforeach; ?>
-					</select>
+					<?php if ($prerequisites) : ?>
+						<?php echo esc_html(implode(', ', wp_list_pluck($prerequisites, 'post_title'))); ?>
+					<?php else : ?>
+						&mdash;
+					<?php endif; ?>
 					<p class="description">
-						<?php esc_html_e('Select courses that must be completed before accessing this course. Hold Ctrl/Cmd to select multiple.', 'lms4wp'); ?>
+						<?php esc_html_e('Set by front-matter "prerequisites" (course slugs) in the course Markdown.', 'lms4wp'); ?>
 					</p>
 				</td>
 			</tr>
@@ -317,11 +306,7 @@ class Course
 			return;
 		}
 
-		// Save WooCommerce Product ID
-		if (isset($_POST['lms4wp_guest_lessons'])) {
-			update_post_meta($post_id, \ForWP\LMS\Content\LessonAccess::META_GUEST_LESSONS, absint(wp_unslash($_POST['lms4wp_guest_lessons'])));
-		}
-
+		// Course content (guest access, prerequisites, ...) comes from Markdown only; here — the sales link.
 		if (isset($_POST['lms4wp_woocommerce_product_id'])) {
 			$product_id = absint($_POST['lms4wp_woocommerce_product_id']);
 			if ($product_id > 0) {
@@ -329,15 +314,6 @@ class Course
 			} else {
 				delete_post_meta($post_id, '_lms4wp_woocommerce_product_id');
 			}
-		}
-
-		// Save Prerequisites
-		if (isset($_POST['lms4wp_prerequisites']) && is_array($_POST['lms4wp_prerequisites'])) {
-			$prerequisites = array_map('absint', $_POST['lms4wp_prerequisites']);
-			$prerequisites = array_filter($prerequisites);
-			update_post_meta($post_id, '_lms4wp_prerequisites', $prerequisites);
-		} else {
-			delete_post_meta($post_id, '_lms4wp_prerequisites');
 		}
 	}
 }

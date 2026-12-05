@@ -25,6 +25,7 @@ final class MarkdownBlocks
 	 *
 	 * Fence ```terminal: empty → lms4wp/lesson-terminal (chapter terminal.json); with "profile: …" → forwp-advanced-code/terminal.
 	 * Fence ```ide: → lms4wp/lesson-ide (chapter ide.json, ADR 0010).
+	 * Fence ```graphql-terminal: → forwp-advanced-code/graphql with the lesson profile (graphql/<lesson>.json).
 	 *
 	 * @param string $markdown Markdown without front-matter.
 	 * @param bool   $skip_h1  Drop the first H1 (duplicates post title).
@@ -91,6 +92,8 @@ final class MarkdownBlocks
 				$lang = strtolower($m[1]);
 				if ($lang === 'terminal') {
 					$push(self::terminal($code));
+				} elseif ($lang === 'graphql-terminal') {
+					$push('<!-- wp:forwp-advanced-code/graphql ' . wp_json_encode(['profile' => \ForWP\LMS\Integrations\AdvancedCodeGraphql::PROFILE]) . ' /-->');
 				} elseif ($lang === 'ide') {
 					$push('<!-- wp:lms4wp/lesson-ide /-->');
 				} elseif ($lang === 'mermaid') {

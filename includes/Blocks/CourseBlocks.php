@@ -14,6 +14,8 @@
  * - lms4wp/module-context  — module page: course › "Module N of M"
  * - lms4wp/module-lessons  — module page: lessons of the module with progress
  * - lms4wp/module-media    — module page aside: short video, YouTube, continue button, other modules
+ * - lms4wp/course-stack    — course page: stack / tools pages, GitHub, articles and videos with the stack tags
+ * - lms4wp/module-related  — module page end, guests only: nearest courses (related + same learning path)
  *
  * @package ForWP\LMS\Blocks
  */
@@ -21,6 +23,7 @@
 namespace ForWP\LMS\Blocks;
 
 use ForWP\LMS\Content\CourseCompletion;
+use ForWP\LMS\Content\CourseRelations;
 use ForWP\LMS\Content\CourseStructure;
 use ForWP\LMS\Content\LessonAccess;
 use ForWP\LMS\Content\Progress;
@@ -103,7 +106,22 @@ final class CourseBlocks
 				'renderModuleLessons',
 			],
 			'module-media'   => [__('Module Media', 'lms4wp'), [], 'renderModuleMedia'],
-			'lesson-media'   => [__('Lesson Media', 'lms4wp'), [], 'renderLessonMedia'],
+			'course-stack'   => [
+				__('Course Stack', 'lms4wp'),
+				['heading' => ['type' => 'string', 'default' => '']],
+				'renderCourseStack',
+			],
+			'module-related' => [
+				__('Module Related Courses', 'lms4wp'),
+				['heading' => ['type' => 'string', 'default' => '']],
+				'renderModuleRelated',
+			],
+			'lesson-media'   => [
+				__('Lesson Media', 'lms4wp'),
+				['image' => ['type' => 'boolean', 'default' => true]],
+				'renderLessonMedia',
+			],
+			'lesson-cover'   => [__('Lesson Cover', 'lms4wp'), [], 'renderLessonCover'],
 		];
 
 		foreach ($blocks as $name => [$title, $attributes, $callback]) {
@@ -1007,8 +1025,8 @@ final class CourseBlocks
 		if ($lesson_id === 0) {
 			return '';
 		}
-		// Sidebar image: not the LCP of a lesson — lazy, sized for the sidebar.
-		$html = PromoVideo::renderImage($lesson_id, 'lms4wp-lesson-media__img', 'medium_large', true, [
+		// Sidebar image (off when the cover sits above the content): lazy, sized for the sidebar.
+		$html = empty($attributes['image']) ? '' : PromoVideo::renderImage($lesson_id, 'lms4wp-lesson-media__img', 'medium_large', true, [
 			'loading'       => 'lazy',
 			'fetchpriority' => 'low',
 			'sizes'         => '(max-width: 781px) 100vw, 400px',
@@ -1029,6 +1047,23 @@ final class CourseBlocks
 		}
 
 		return $html !== '' ? self::wrapper('lms4wp-lesson-media', $html, 'aside') : '';
+	}
+
+	/**
+	 * Lesson cover above the content: featured image with caption, the LCP of the lesson.
+	 */
+	public static function renderLessonCover(array $attributes, string $content, \WP_Block $block): string
+	{
+		$lesson_id = self::postId($block);
+		if ($lesson_id === 0) {
+			return '';
+		}
+		$html = PromoVideo::renderImage($lesson_id, 'lms4wp-lesson-cover__img', 'large', true, [
+			'loading'       => 'eager',
+			'fetchpriority' => 'high',
+			'sizes'         => '(max-width: 781px) 100vw, 760px',
+		]);
+		return $html !== '' ? self::wrapper('lms4wp-lesson-cover', $html) : '';
 	}
 
 	public static function renderLessonTerminal(array $attributes, string $content, \WP_Block $block): string
@@ -1112,12 +1147,191 @@ final class CourseBlocks
 			/* translators: %d: number of lessons */
 			. ' <span class="lms4wp-module-lessons__count">' . esc_html(sprintf(_n('%d lesson', '%d lessons', count($lessons), 'lms4wp'), count($lessons))) . '</span></h2>'
 			// Same rows and box as the course program.
-			. '<div class="lms4wp-module lms4wp-module-lessons__box"><ol class="lms4wp-module__lessons">';
-		foreach ($lessons as $lesson) {
-			$html .= self::lessonItem($lesson, 0, $completed_ids, self::lessonTools($lesson->ID));
+			. '<ol class="lms4wp-module-lessons__list">';
+		foreach ($lessons as $i => $lesson) {
+			$html .= self::moduleLessonCard($lesson, $context['index'] + 1, $i + 1, $completed_ids);
 		}
-		$html .= '</ol></div>';
+		$html .= '</ol>';
 		return self::wrapper('lms4wp-module-lessons', $html, 'section');
+	}
+
+	/**
+	 * Lesson card on a module page: number, title, short description, reading time, questions, practice.
+	 */
+	private static function moduleLessonCard(\WP_Post $lesson, int $module_no, int $lesson_no, array $completed_ids): string
+	{
+		$locked = !LessonAccess::canView($lesson->ID);
+		$completed = in_array($lesson->ID, $completed_ids, true);
+
+		// "Lesson 1.2. Three File States" → number "1.2" + title "Three File States".
+		$title = get_the_title($lesson);
+		$number = $module_no . '.' . $lesson_no;
+		if (preg_match('/^\s*(?:Lesson|Урок)\s+([\d.]+?)\.?\s+(.+)$/u', $title, $m)) {
+			$number = $m[1];
+			$title = $m[2];
+		}
+
+		$desc = trim(wp_strip_all_tags((string) $lesson->post_excerpt));
+		if ($desc === '') {
+			$desc = trim((string) get_post_meta($lesson->ID, '_yoast_wpseo_metadesc', true));
+		}
+
+		$facts = [['clock', sprintf(
+			/* translators: %d: minutes */
+			_n('%d min read', '%d min read', LessonToc::minutes($lesson->ID), 'lms4wp'),
+			LessonToc::minutes($lesson->ID)
+		)]];
+		$facts = array_merge($facts, self::practiceItems(self::practiceStats([$lesson])));
+		$facts_html = '';
+		foreach ($facts as [$icon, $label]) {
+			$facts_html .= '<span class="lms4wp-lesson-card__fact">' . Icons::svg($icon, 14) . '<span>' . esc_html($label) . '</span></span>';
+		}
+
+		if ($locked) {
+			$state = Icons::svg('lock', 16) . '<span class="screen-reader-text">' . esc_html__('(locked)', 'lms4wp') . '</span>';
+		} elseif ($completed) {
+			$state = Icons::svg('circle-check', 18) . '<span class="screen-reader-text">' . esc_html__('(completed)', 'lms4wp') . '</span>';
+		} else {
+			$state = Icons::svg('arrow-right', 18);
+		}
+
+		return sprintf(
+			'<li class="lms4wp-lesson-card%s%s"><a href="%s"><span class="lms4wp-lesson-card__number">%s</span><span class="lms4wp-lesson-card__body"><span class="lms4wp-lesson-card__title">%s</span>%s<span class="lms4wp-lesson-card__facts">%s</span></span><span class="lms4wp-lesson-card__state">%s</span></a></li>',
+			$locked ? ' is-locked' : '',
+			$completed ? ' is-completed' : '',
+			esc_url((string) get_permalink($lesson)),
+			esc_html($number),
+			esc_html($title),
+			$desc !== '' ? '<span class="lms4wp-lesson-card__desc">' . esc_html($desc) . '</span>' : '',
+			$facts_html,
+			$state
+		);
+	}
+
+	/**
+	 * Course stack: language / tools / methodology from front-matter "stack" (post_tag slugs).
+	 * Each item links to the page with the same slug (e.g. /tools/git/) or to the tag archive;
+	 * then GitHub ("repo"), latest articles and videos with these tags.
+	 */
+	public static function renderCourseStack(array $attributes, string $content, \WP_Block $block): string
+	{
+		$course_id = self::courseId($block);
+		if ($course_id <= 0) {
+			return '';
+		}
+		$slugs = CourseRelations::stack($course_id);
+		$repo = CourseRelations::repo($course_id);
+		if (!$slugs && $repo === '') {
+			return '';
+		}
+
+		$chips = '';
+		$tag_ids = [];
+		foreach ($slugs as $slug) {
+			$term = get_term_by('slug', $slug, 'post_tag');
+			if ($term instanceof \WP_Term) {
+				$tag_ids[] = (int) $term->term_id;
+			}
+			$pages = get_posts(['post_type' => 'page', 'name' => $slug, 'post_status' => 'publish', 'posts_per_page' => 1]);
+			$url = $pages ? (string) get_permalink($pages[0]) : ($term instanceof \WP_Term ? (string) get_term_link($term) : '');
+			$label = $pages ? get_the_title($pages[0]) : ($term instanceof \WP_Term ? $term->name : $slug);
+			if ($url === '') {
+				continue;
+			}
+			$chips .= '<a class="lms4wp-course-stack__chip" href="' . esc_url($url) . '">' . Icons::svg('layers', 14) . '<span>' . esc_html($label) . '</span></a>';
+		}
+		if ($repo !== '') {
+			$chips .= '<a class="lms4wp-course-stack__chip" href="' . esc_url($repo) . '" target="_blank" rel="noopener">' . Icons::svg('code', 14) . '<span>GitHub</span></a>';
+		}
+
+		$heading = (string) ($attributes['heading'] ?? '');
+		if ($heading === '') {
+			$heading = __('Stack and resources', 'lms4wp');
+		}
+		$html = '<h2 class="lms4wp-course-stack__heading">' . esc_html($heading) . '</h2>'
+			. ($chips !== '' ? '<div class="lms4wp-course-stack__chips">' . $chips . '</div>' : '');
+
+		if ($tag_ids) {
+			$groups = [
+				'post'  => __('Articles', 'lms4wp'),
+				'video' => __('Videos', 'lms4wp'),
+			];
+			$cols = '';
+			foreach ($groups as $type => $label) {
+				if (!post_type_exists($type)) {
+					continue;
+				}
+				$posts = get_posts([
+					'post_type'      => $type,
+					'post_status'    => 'publish',
+					'posts_per_page' => 4,
+					'tag__in'        => $tag_ids,
+					'orderby'        => 'date',
+					'order'          => 'DESC',
+				]);
+				if (!$posts) {
+					continue;
+				}
+				$items = '';
+				foreach ($posts as $post) {
+					$items .= '<li><a href="' . esc_url((string) get_permalink($post)) . '">' . esc_html(get_the_title($post)) . '</a></li>';
+				}
+				$cols .= '<div class="lms4wp-course-stack__group"><p class="lms4wp-course-stack__title">' . esc_html($label) . '</p><ul>' . $items . '</ul></div>';
+			}
+			if ($cols !== '') {
+				$html .= '<div class="lms4wp-course-stack__groups">' . $cols . '</div>';
+			}
+		}
+
+		return self::wrapper('lms4wp-course-stack', $html, 'section');
+	}
+
+	/**
+	 * Module page end, guests only: nearest courses from course front-matter (related, paths).
+	 */
+	public static function renderModuleRelated(array $attributes, string $content, \WP_Block $block): string
+	{
+		if (is_user_logged_in()) {
+			return '';
+		}
+		$context = self::moduleContext($block);
+		if ($context['module'] === null) {
+			return '';
+		}
+		$courses = CourseRelations::suggestions((int) $context['course_id']);
+		if (!$courses) {
+			return '';
+		}
+		$heading = (string) ($attributes['heading'] ?? '');
+		if ($heading === '') {
+			$heading = __('Keep learning', 'lms4wp');
+		}
+
+		$html = '<h2 class="lms4wp-module-related__heading">' . esc_html($heading) . '</h2><ul class="lms4wp-module-related__list">';
+		foreach ($courses as $course) {
+			$image = get_the_post_thumbnail($course, 'medium_large', ['class' => 'lms4wp-related-card__image', 'loading' => 'lazy', 'alt' => '']);
+			$levels = wp_get_post_terms($course->ID, 'lms_level', ['fields' => 'names']);
+			$level = is_array($levels) && $levels ? (string) $levels[0] : '';
+			$modules = count(CourseStructure::modules($course->ID));
+			$facts = '';
+			if ($modules > 0) {
+				/* translators: %d: number of modules */
+				$facts .= '<span>' . Icons::svg('layers', 14) . esc_html(sprintf(_n('%d module', '%d modules', $modules, 'lms4wp'), $modules)) . '</span>';
+			}
+			if ($level !== '') {
+				$facts .= '<span>' . Icons::svg('signal', 14) . esc_html($level) . '</span>';
+			}
+			$html .= sprintf(
+				'<li class="lms4wp-related-card"><a href="%s">%s<span class="lms4wp-related-card__body"><span class="lms4wp-related-card__title">%s</span><span class="lms4wp-related-card__desc">%s</span><span class="lms4wp-related-card__facts">%s</span></span></a></li>',
+				esc_url((string) get_permalink($course)),
+				$image !== '' ? $image : '<span class="lms4wp-related-card__image is-placeholder">' . Icons::svg('book-open', 32) . '</span>',
+				esc_html(get_the_title($course)),
+				esc_html(wp_trim_words(wp_strip_all_tags((string) $course->post_excerpt), 22)),
+				$facts
+			);
+		}
+		$html .= '</ul>';
+		return self::wrapper('lms4wp-module-related', $html, 'section');
 	}
 
 	public static function renderModuleMedia(array $attributes, string $content, \WP_Block $block): string
