@@ -112,6 +112,12 @@ final class CourseImporter
 
 		$course = $package['course'];
 
+		// ```course-path: every module key must exist in the package (the card is skipped otherwise).
+		$missing = array_diff(\ForWP\LMS\Content\CoursePath::keysIn((string) ($course['doc']['body'] ?? '')), array_column($package['modules'], 'key'));
+		foreach ($missing as $key) {
+			($this->log)(sprintf('warning course-path: module "%s" not found in the package, card skipped', $key));
+		}
+
 		if ($with_course) {
 			if ($this->replace) {
 				$this->deleteCourse($package['slug']);
@@ -170,6 +176,7 @@ final class CourseImporter
 				}
 				if (!$this->dry_run && $module_id > 0) {
 					$this->applyImage($reader, $module_id, $module['key'] . '/', $module['page']['meta'], $module['title']);
+					$this->applyImage($reader, $module_id, $module['key'] . '/', $module['page']['meta'], $module['title'] . ' — video', 'video_poster', PromoVideo::META_POSTER);
 				}
 				// Keep the module under the current course even when its file did not change.
 				if (!$this->dry_run && $module_id > 0 && (int) wp_get_post_parent_id($module_id) !== $course_id) {
@@ -643,16 +650,24 @@ final class CourseImporter
 	 *
 	 * @param array<string, mixed> $meta Front-matter.
 	 */
-	private function applyImage(PackageReader $reader, int $post_id, string $dir, array $meta, string $title): void
+	private function applyImage(PackageReader $reader, int $post_id, string $dir, array $meta, string $title, string $field = 'image', string $meta_key = ''): void
 	{
-		$image = trim((string) ($meta['image'] ?? ''));
+		$image = trim((string) ($meta[$field] ?? ''));
 		if ($image === '') {
 			return;
 		}
+		$featured = $meta_key === '';
+		$attach = static function (int $attachment_id) use ($post_id, $featured, $meta_key): void {
+			if ($featured) {
+				set_post_thumbnail($post_id, $attachment_id);
+			} else {
+				update_post_meta($post_id, $meta_key, $attachment_id);
+			}
+		};
 
 		if (ctype_digit($image)) {
 			if (wp_attachment_is_image((int) $image)) {
-				set_post_thumbnail($post_id, (int) $image);
+				$attach((int) $image);
 			}
 			return;
 		}
@@ -661,9 +676,11 @@ final class CourseImporter
 		$source = $reader->slug() . '/' . $relative;
 
 		// Same file already attached and no forced update: nothing to download.
-		$current = (int) get_post_thumbnail_id($post_id);
+		$current = $featured ? (int) get_post_thumbnail_id($post_id) : (int) get_post_meta($post_id, $meta_key, true);
 		if ($current > 0 && !$this->force && get_post_meta($current, self::META_IMAGE_SOURCE, true) === $source) {
-			$this->applyImageText($current, $meta, $title);
+			if ($featured) {
+				$this->applyImageText($current, $meta, $title);
+			}
 			return;
 		}
 
@@ -687,9 +704,11 @@ final class CourseImporter
 		}
 
 		if ($current !== $attachment_id) {
-			set_post_thumbnail($post_id, $attachment_id);
+			$attach($attachment_id);
 		}
-		$this->applyImageText($attachment_id, $meta, $title);
+		if ($featured) {
+			$this->applyImageText($attachment_id, $meta, $title);
+		}
 	}
 
 	/**

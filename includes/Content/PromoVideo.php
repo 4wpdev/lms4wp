@@ -3,7 +3,9 @@
  * Promo video of a course or a module: native video (media library / URL), format (short 9:16 /
  * landscape 16:9) and a YouTube link. The featured image stays for SEO / previews and is the poster.
  *
- * Front-matter (import): video, video_format, youtube.
+ * Front-matter (import): video, video_format, youtube, video_duration ("0:33"),
+ * video_poster (image file next to the .md: card poster in lms4wp/course-path),
+ * video_page (slug of the site video page: its VideoObject is referenced by @id in the course schema).
  *
  * @package ForWP\LMS\Content
  */
@@ -24,6 +26,9 @@ final class PromoVideo
 	const META_URL     = '_lms4wp_video_url';
 	const META_FORMAT  = '_lms4wp_video_format';
 	const META_YOUTUBE = '_lms4wp_youtube_url';
+	const META_DURATION = '_lms4wp_video_duration';
+	const META_POSTER   = '_lms4wp_video_poster'; // Attachment ID.
+	const META_PAGE     = '_lms4wp_video_page';   // Slug of the site video page (post type "video").
 
 	const FORMATS = ['short', 'landscape'];
 
@@ -70,6 +75,21 @@ final class PromoVideo
 			'url'     => (string) get_post_meta($post_id, self::META_URL, true),
 			'format'  => in_array($format, self::FORMATS, true) ? $format : 'short',
 			'youtube' => (string) get_post_meta($post_id, self::META_YOUTUBE, true),
+		];
+	}
+
+	/**
+	 * Card data of a promo video: poster attachment, duration label, whether any video exists.
+	 *
+	 * @return array{poster: int, duration: string, has_video: bool, page: string}
+	 */
+	public static function card(int $post_id): array
+	{
+		return [
+			'page'      => (string) get_post_meta($post_id, self::META_PAGE, true),
+			'poster'    => (int) get_post_meta($post_id, self::META_POSTER, true),
+			'duration'  => (string) get_post_meta($post_id, self::META_DURATION, true),
+			'has_video' => self::hasVideo($post_id),
 		];
 	}
 
@@ -122,6 +142,13 @@ final class PromoVideo
 		}
 		if (array_key_exists('youtube', $values)) {
 			$out[self::META_YOUTUBE] = self::isYoutube((string) $values['youtube']) ? esc_url_raw(trim((string) $values['youtube'])) : '';
+		}
+		if (array_key_exists('video_page', $values)) {
+			$out[self::META_PAGE] = sanitize_title((string) $values['video_page']);
+		}
+		if (array_key_exists('video_duration', $values)) {
+			$duration = trim((string) $values['video_duration']);
+			$out[self::META_DURATION] = preg_match('/^\d{1,2}(:\d{2}){1,2}$/', $duration) ? $duration : '';
 		}
 		return $out;
 	}

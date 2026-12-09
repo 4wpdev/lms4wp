@@ -23,6 +23,7 @@ final class MarkdownBlocks
 	 * - faq_sections: H2 titles whose "### question + answer" pairs become a forwp/faq accordion;
 	 * - faq_attrs:    attributes of the forwp/faq wrapper (category).
 	 *
+	 * Fence ```course-path: stages and module cards → lms4wp/course-path (spec = fence text).
 	 * Fence ```terminal: empty → lms4wp/lesson-terminal (chapter terminal.json); with "profile: …" → forwp-advanced-code/terminal.
 	 * Fence ```ide: → lms4wp/lesson-ide (chapter ide.json, ADR 0010).
 	 * Fence ```graphql-terminal: → forwp-advanced-code/graphql with the lesson profile (graphql/<lesson>.json).
@@ -96,6 +97,8 @@ final class MarkdownBlocks
 					$push('<!-- wp:forwp-advanced-code/graphql ' . wp_json_encode(['profile' => \ForWP\LMS\Integrations\AdvancedCodeGraphql::PROFILE]) . ' /-->');
 				} elseif ($lang === 'ide') {
 					$push('<!-- wp:lms4wp/lesson-ide /-->');
+				} elseif ($lang === 'course-path') {
+					$push('<!-- wp:lms4wp/course-path' . self::attrs(['spec' => implode("\n", $code)]) . ' /-->');
 				} elseif ($lang === 'mermaid') {
 					$push(self::diagram(implode("\n", $code)));
 				} else {

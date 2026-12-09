@@ -6,7 +6,7 @@
 	const { registerBlockType, getBlockType } = wp.blocks;
 	const { createElement: el, Fragment } = wp.element;
 	const { useBlockProps, InspectorControls } = wp.blockEditor;
-	const { PanelBody, TextControl, ToggleControl } = wp.components;
+	const { PanelBody, TextControl, TextareaControl, ToggleControl } = wp.components;
 	const ServerSideRender = wp.serverSideRender;
 
 	const names = [
@@ -14,6 +14,9 @@
 		'lms4wp/course-media',
 		'lms4wp/course-join',
 		'lms4wp/course-outline',
+		'lms4wp/course-path',
+		'lms4wp/course-author',
+		'lms4wp/course-stack',
 		'lms4wp/lesson-context',
 		'lms4wp/lesson-nav',
 		'lms4wp/lesson-terminal',
@@ -56,6 +59,24 @@
 										checked: !! props.attributes.compact,
 										onChange: function ( value ) {
 											props.setAttributes( { compact: value } );
+										},
+									} )
+								)
+						  )
+						: name === 'lms4wp/course-path'
+						? el(
+								InspectorControls,
+								null,
+								el(
+									PanelBody,
+									{ title: 'Course path' },
+									el( TextareaControl, {
+										label: 'Spec',
+										help: 'from: / to: / stage: Title | note / - module-key | keywords | outcome. Source of truth: course-structure.md (re-import overwrites).',
+										value: props.attributes.spec || '',
+										rows: 16,
+										onChange: function ( value ) {
+											props.setAttributes( { spec: value } );
 										},
 									} )
 								)

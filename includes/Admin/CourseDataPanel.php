@@ -24,7 +24,35 @@ final class CourseDataPanel
 	{
 		add_action('add_meta_boxes_' . Course::POST_TYPE, static function (): void {
 			add_meta_box('lms4wp_course_data', __('LMS4WP · Course Data', 'lms4wp'), [self::class, 'render'], Course::POST_TYPE, 'normal', 'high');
+			add_meta_box('lms4wp_course_author', __('Course author', 'lms4wp'), [self::class, 'renderAuthor'], Course::POST_TYPE, 'side', 'high');
 		});
+	}
+
+	/**
+	 * Sidebar: who the course page and its JSON-LD name as author (front-matter "author").
+	 */
+	public static function renderAuthor(\WP_Post $post): void
+	{
+		$author = CourseData::get($post->ID)['author'];
+		if (!$author instanceof \WP_User) {
+			echo '<p>' . esc_html__('No author. Set front-matter "author" (user login) in course-structure.md and re-import.', 'lms4wp') . '</p>';
+			return;
+		}
+		$profile = \ForWP\LMS\Content\AuthorProfile::get($author->ID);
+		$photo = $profile['image'] !== '' ? $profile['image'] : (string) get_avatar_url($author->ID, ['size' => 96]);
+		printf(
+			'<div style="display:flex;gap:10px;align-items:center"><img src="%1$s" alt="" width="48" height="48" style="border-radius:50%%;object-fit:cover"><div><strong><a href="%2$s" target="_blank" rel="noopener">%3$s</a></strong><br><span class="description">%4$s</span></div></div>',
+			esc_url($photo),
+			esc_url(get_author_posts_url($author->ID)),
+			esc_html($profile['name'] !== '' ? $profile['name'] : $author->display_name),
+			esc_html($profile['job_title'] !== '' ? $profile['job_title'] : $author->user_login)
+		);
+		echo '<p class="description" style="margin-top:10px">' . esc_html__('Shown on the course page (byline) and in the Course JSON-LD as author. Source: front-matter "author" — change in Git and re-import; the profile comes from LMS4WP/authors/<login>.md.', 'lms4wp') . '</p>';
+		printf(
+			'<p><a href="%s">%s</a></p>',
+			esc_url(get_edit_user_link($author->ID)),
+			esc_html__('Edit user', 'lms4wp')
+		);
 	}
 
 	public static function render(\WP_Post $post): void

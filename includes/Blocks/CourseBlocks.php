@@ -14,6 +14,8 @@
  * - lms4wp/module-context  — module page: course › "Module N of M"
  * - lms4wp/module-lessons  — module page: lessons of the module with progress
  * - lms4wp/module-media    — module page aside: short video, YouTube, continue button, other modules
+ * - lms4wp/course-author   — course hero: author photo, name (author page), job title, last update
+ * - lms4wp/course-path     — course page: stages → module cards with video posters (```course-path fence)
  * - lms4wp/course-stack    — course page: stack / tools pages, GitHub, articles and videos with the stack tags
  * - lms4wp/module-related  — module page end, guests only: nearest courses (related + same learning path)
  *
@@ -23,6 +25,7 @@
 namespace ForWP\LMS\Blocks;
 
 use ForWP\LMS\Content\CourseCompletion;
+use ForWP\LMS\Content\CoursePath;
 use ForWP\LMS\Content\CourseRelations;
 use ForWP\LMS\Content\CourseStructure;
 use ForWP\LMS\Content\LessonAccess;
@@ -106,6 +109,12 @@ final class CourseBlocks
 				'renderModuleLessons',
 			],
 			'module-media'   => [__('Module Media', 'lms4wp'), [], 'renderModuleMedia'],
+			'course-author'  => [__('Course Author', 'lms4wp'), [], 'renderCourseAuthor'],
+			'course-path'    => [
+				__('Course Path', 'lms4wp'),
+				['spec' => ['type' => 'string', 'default' => '']],
+				'renderCoursePath',
+			],
 			'course-stack'   => [
 				__('Course Stack', 'lms4wp'),
 				['heading' => ['type' => 'string', 'default' => '']],
@@ -1206,6 +1215,131 @@ final class CourseBlocks
 			$facts_html,
 			$state
 		);
+	}
+
+	/**
+	 * Course author byline (front-matter "author"): photo, name → author page, job title, last update.
+	 * Same person as the Course JSON-LD author (E-E-A-T).
+	 */
+	public static function renderCourseAuthor(array $attributes, string $content, \WP_Block $block): string
+	{
+		$course_id = self::courseId($block);
+		if ($course_id <= 0) {
+			return '';
+		}
+		$author = \ForWP\LMS\Content\CourseData::get($course_id)['author'];
+		if (!$author instanceof \WP_User) {
+			return '';
+		}
+		$profile = \ForWP\LMS\Content\AuthorProfile::get($author->ID);
+		$url = get_author_posts_url($author->ID);
+		$name = $profile['name'] !== '' ? $profile['name'] : $author->display_name;
+		$photo = $profile['image'] !== '' ? $profile['image'] : (string) get_avatar_url($author->ID, ['size' => 96]);
+
+		$html = sprintf(
+			'<a class="lms4wp-course-author__photo" href="%1$s" tabindex="-1" aria-hidden="true"><img src="%2$s" alt="" width="44" height="44" loading="lazy" decoding="async"></a>'
+			. '<div class="lms4wp-course-author__text"><p class="lms4wp-course-author__line"><span class="lms4wp-course-author__label">%3$s</span> <a class="lms4wp-course-author__name" href="%1$s" rel="author">%4$s</a></p>'
+			. '<p class="lms4wp-course-author__meta">%5$s%6$s</p></div>',
+			esc_url($url),
+			esc_url($photo),
+			esc_html__('Course by', 'lms4wp'),
+			esc_html($name),
+			$profile['job_title'] !== '' ? '<span>' . esc_html($profile['job_title']) . '</span>' : '',
+			sprintf(
+				'<span>%s <time datetime="%s">%s</time></span>',
+				esc_html__('Updated', 'lms4wp'),
+				esc_attr((string) get_the_modified_date('c', $course_id)),
+				esc_html((string) get_the_modified_date('M Y', $course_id))
+			)
+		);
+		return self::wrapper('lms4wp-course-author', $html);
+	}
+
+	/**
+	 * Course path: "from → to", stages, module cards (title, link, video poster, duration) from the
+	 * ```course-path spec. Colours follow the course accent (--lms4wp-accent / --lms4wp-accent-2).
+	 */
+	public static function renderCoursePath(array $attributes, string $content, \WP_Block $block): string
+	{
+		$course_id = self::courseId($block);
+		$path = CoursePath::parse((string) ($attributes['spec'] ?? ''));
+		if ($course_id <= 0 || !$path['stages']) {
+			return '';
+		}
+
+		$by_key = [];
+		foreach (CourseStructure::modules($course_id) as $module) {
+			if ($module['id'] > 0) {
+				$by_key[$module['key']] = $module;
+			}
+		}
+
+		$stages = '';
+		$number = 0;
+		foreach ($path['stages'] as $stage) {
+			$cards = '';
+			$count = 0;
+			foreach ($stage['modules'] as $item) {
+				$module = $by_key[$item['key']] ?? null;
+				if (!$module) {
+					continue;
+				}
+				$count++;
+				$video = PromoVideo::card($module['id']);
+				$poster = $video['poster'] > 0 ? (string) wp_get_attachment_image_url($video['poster'], 'medium') : '';
+				$thumb = '';
+				if ($poster !== '') {
+					$thumb = '<span class="lms4wp-course-path__thumb"><img src="' . esc_url($poster) . '" alt="" loading="lazy" decoding="async">'
+						. '<span class="lms4wp-course-path__play">' . Icons::svg('play', 14) . '</span>'
+						. ($video['duration'] !== '' ? '<span class="lms4wp-course-path__time">' . esc_html($video['duration']) . '</span>' : '')
+						. '</span>';
+				}
+				$tags = '';
+				foreach ($item['tags'] as $tag) {
+					$tags .= '<span>' . esc_html($tag) . '</span>';
+				}
+				$cards .= sprintf(
+					'<li><a class="lms4wp-course-path__card%1$s" href="%2$s">%3$s<span class="lms4wp-course-path__text"><span class="lms4wp-course-path__kicker">%4$s</span><span class="lms4wp-course-path__title">%5$s</span>%6$s%7$s</span></a></li>',
+					$thumb !== '' ? ' has-video' : '',
+					esc_url((string) get_permalink($module['id'])),
+					$thumb,
+					/* translators: %d: module number */
+					esc_html(sprintf(__('Module %d', 'lms4wp'), $module['number'])),
+					esc_html($module['title']),
+					$item['outcome'] !== '' ? '<span class="lms4wp-course-path__outcome">' . Icons::svg('check', 13) . '<span>' . esc_html($item['outcome']) . '</span></span>' : '',
+					$tags !== '' ? '<span class="lms4wp-course-path__tags">' . $tags . '</span>' : ''
+				);
+			}
+			if ($count === 0) {
+				continue;
+			}
+			$number++;
+			$stages .= sprintf(
+				'<li class="lms4wp-course-path__stage"><div class="lms4wp-course-path__head"><span class="lms4wp-course-path__no">%1$s</span><div><p class="lms4wp-course-path__name">%2$s</p>%3$s</div></div><ul class="lms4wp-course-path__cards is-cols-%4$d">%5$s</ul></li>',
+				esc_html(sprintf('%02d', $number)),
+				esc_html($stage['title'] !== '' ? $stage['title'] : sprintf(__('Stage %d', 'lms4wp'), $number)),
+				$stage['note'] !== '' ? '<p class="lms4wp-course-path__note">' . esc_html($stage['note']) . '</p>' : '',
+				min(3, $count),
+				$cards
+			);
+		}
+		if ($stages === '') {
+			return '';
+		}
+
+		$ends = '';
+		if ($path['from'] !== '' || $path['to'] !== '') {
+			$ends = sprintf(
+				'<div class="lms4wp-course-path__ends"><div class="lms4wp-course-path__from"><span>%1$s</span>%2$s</div><span class="lms4wp-course-path__arrow">%3$s</span><div class="lms4wp-course-path__to"><span>%4$s</span>%5$s</div></div>',
+				esc_html($path['from_label'] !== '' ? $path['from_label'] : __('Today', 'lms4wp')),
+				esc_html($path['from']),
+				Icons::svg('arrow-right', 18),
+				esc_html($path['to_label'] !== '' ? $path['to_label'] : __('After the course', 'lms4wp')),
+				esc_html($path['to'])
+			);
+		}
+
+		return self::wrapper('lms4wp-course-path', $ends . '<ol class="lms4wp-course-path__stages">' . $stages . '</ol>', 'section');
 	}
 
 	/**

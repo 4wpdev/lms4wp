@@ -1,3 +1,4 @@
+@charset "UTF-8";
 .lms4wp-icon {
   flex: none;
   vertical-align: middle;
@@ -34,7 +35,7 @@
 
 .lms4wp-course-hero, .lms4wp-module-hero {
   position: relative;
-  padding: 3rem 0;
+  padding: 3rem 0 2rem;
   background: var(--wp--preset--color--gray-50, #f9fafb);
   box-shadow: 0 0 0 100vmax var(--wp--preset--color--gray-50, #f9fafb), 0 1px 0 100vmax var(--wp--preset--color--gray-200, #e5e7eb);
   clip-path: inset(0 -100vmax -1px);
@@ -42,8 +43,10 @@
 .lms4wp-course-hero > * + *, .lms4wp-module-hero > * + * {
   margin-top: 1rem;
 }
-.lms4wp-course-hero > .lms4wp-course-context + *, .lms4wp-module-hero > .lms4wp-course-context + * {
-  margin-top: 0.75rem;
+.lms4wp-course-hero > .lms4wp-course-context + *, .lms4wp-module-hero > .lms4wp-course-context + *,
+.lms4wp-course-hero > .lms4wp-lesson-context + *,
+.lms4wp-module-hero > .lms4wp-lesson-context + * {
+  margin-top: 1.5rem;
 }
 .lms4wp-course-hero__facts {
   display: grid;
@@ -60,7 +63,9 @@
   margin-top: 1.5rem;
 }
 .lms4wp-course-hero h1.lms4wp-course-hero__title, .lms4wp-module-hero h1.lms4wp-course-hero__title {
-  margin: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+  margin-left: 0;
   font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.5rem);
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -295,7 +300,7 @@
 }
 
 .lms4wp-course-body {
-  padding: 3rem 0 4rem;
+  padding: 2.25rem 0 4rem;
 }
 .lms4wp-course-body .wp-block-post-content h2 {
   font-size: 1.5rem;
@@ -528,14 +533,12 @@ details[open] > .lms4wp-module__summary .lms4wp-module__chevron {
   position: sticky;
   top: calc(var(--forwp-header-h, 80px) + 1.5rem);
   max-height: calc(100vh - var(--forwp-header-h, 80px) - 3rem);
+  margin-top: 0;
+  overflow-y: auto;
 }
 .admin-bar .lms4wp-outline.is-compact {
   top: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
   max-height: calc(100vh - var(--forwp-header-h, 80px) - 3rem - 32px);
-}
-.lms4wp-outline.is-compact {
-  margin-top: 0;
-  overflow-y: auto;
 }
 .lms4wp-outline.is-compact .lms4wp-outline__heading {
   margin-bottom: 0.75rem;
@@ -1054,7 +1057,9 @@ details[open] > .lms4wp-module__summary .lms4wp-module__chevron {
   margin: 0;
 }
 .lms4wp-module-hero h1.lms4wp-module-hero__title {
-  margin: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+  margin-left: 0;
   font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.5rem);
   line-height: 1.15;
   letter-spacing: -0.01em;
@@ -1740,11 +1745,34 @@ a:hover .lms4wp-related-card__title {
   margin: 0 0 0.5rem;
   font-weight: 600;
 }
+.lms4wp-course-stack__title {
+  color: #5f6368;
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .lms4wp-course-stack__group ul {
-  display: grid;
-  gap: 0.4rem;
   margin: 0;
-  padding-left: 1.1rem;
+  padding: 0;
+  border: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
+  list-style: none;
+}
+.lms4wp-course-stack__group li + li {
+  border-top: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
+}
+.lms4wp-course-stack__group a {
+  display: block;
+  padding: 0.65rem 0.9rem;
+  color: var(--wp--preset--color--contrast, #1a1a1a);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-decoration: none;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.lms4wp-course-stack__group a:hover, .lms4wp-course-stack__group a:focus-visible {
+  background: var(--wp--preset--color--gray-50, #f9fafb);
+  color: var(--lms4wp-accent, var(--wp--preset--color--primary, #0073aa));
+  box-shadow: inset 3px 0 0 var(--lms4wp-accent, var(--wp--preset--color--primary, #0073aa));
 }
 
 .lms4wp-lesson-cover {
@@ -2086,6 +2114,270 @@ a:hover .lms4wp-related-card__title {
   display: inline-flex;
   gap: 0.25rem;
   color: var(--wp--preset--color--primary, #0073aa);
+}
+
+.lms4wp-course-path {
+  --cp-accent: var(--lms4wp-accent, var(--wp--preset--color--primary, #0073aa));
+  --cp-accent-2: var(--lms4wp-accent-2, var(--wp--preset--color--primary-dark, #005177));
+  margin: 1.5rem 0 3.5rem;
+}
+.lms4wp-course-path ol,
+.lms4wp-course-path ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lms4wp-course-path p {
+  margin: 0;
+}
+.lms4wp-course-path__ends {
+  display: grid;
+  grid-template-columns: 1fr 2.5rem 1fr;
+  align-items: stretch;
+  margin-bottom: 1.75rem;
+}
+.lms4wp-course-path__from, .lms4wp-course-path__to {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.lms4wp-course-path__from span, .lms4wp-course-path__to span {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: #5f6368;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lms4wp-course-path__to {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--cp-accent), var(--cp-accent-2));
+  color: #fff;
+}
+.lms4wp-course-path__to span {
+  color: rgba(255, 255, 255, 0.75);
+}
+.lms4wp-course-path__arrow {
+  display: grid;
+  place-items: center;
+  color: var(--cp-accent);
+}
+.lms4wp-course-path__stage {
+  position: relative;
+  padding: 0 0 2rem 3.5rem;
+}
+.lms4wp-course-path__stage::before {
+  position: absolute;
+  top: 2.75rem;
+  bottom: 0;
+  left: 1.1875rem;
+  border-left: 2px dashed color-mix(in srgb, var(--cp-accent) 30%, transparent);
+  content: "";
+}
+.lms4wp-course-path__stage:last-child {
+  padding-bottom: 0;
+}
+.lms4wp-course-path__stage:last-child::before {
+  display: none;
+}
+.lms4wp-course-path__head {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin: 0 0 0.75rem -3.5rem;
+}
+.lms4wp-course-path__no {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--cp-accent);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+.lms4wp-course-path__name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.lms4wp-course-path__note {
+  color: #5f6368;
+  font-size: 0.8125rem;
+}
+.lms4wp-course-path__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+.lms4wp-course-path__cards.is-cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lms4wp-course-path__cards.is-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lms4wp-course-path__card {
+  box-sizing: border-box;
+  display: flex;
+  gap: 0.625rem;
+  height: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
+  background: var(--wp--preset--color--base, #fff);
+  color: var(--wp--preset--color--contrast, #1a1a1a);
+  text-decoration: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.lms4wp-course-path__card:hover, .lms4wp-course-path__card:focus-visible {
+  border-color: var(--cp-accent);
+  box-shadow: inset 3px 0 0 var(--cp-accent);
+  color: var(--wp--preset--color--contrast, #1a1a1a);
+}
+.lms4wp-course-path__card:not(.has-video) {
+  padding: 0.75rem 0.875rem;
+}
+.lms4wp-course-path__thumb {
+  position: relative;
+  flex: none;
+  width: 3.25rem;
+  aspect-ratio: 9/16;
+  overflow: hidden;
+  background: var(--cp-accent-2);
+}
+.lms4wp-course-path__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lms4wp-course-path__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 0, 60, 0.25);
+  color: #fff;
+}
+.lms4wp-course-path__play svg {
+  fill: currentcolor;
+}
+.lms4wp-course-path__time {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  padding: 0 3px;
+  background: #e9f23b;
+  color: #2a0c6e;
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.lms4wp-course-path__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.lms4wp-course-path__kicker {
+  color: var(--cp-accent);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lms4wp-course-path__title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.lms4wp-course-path__outcome {
+  display: flex;
+  gap: 0.3rem;
+  align-items: flex-start;
+  color: var(--wp--preset--color--contrast, #1a1a1a);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.lms4wp-course-path__outcome svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--cp-accent);
+}
+.lms4wp-course-path__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+.lms4wp-course-path__tags span {
+  padding: 0 0.375rem;
+  background: color-mix(in srgb, var(--cp-accent) 9%, #fff);
+  color: #4b5563;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+}
+@media (max-width: 781px) {
+  .lms4wp-course-path__ends {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .lms4wp-course-path__arrow {
+    transform: rotate(90deg);
+  }
+  .lms4wp-course-path__cards, .lms4wp-course-path__cards.is-cols-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lms4wp-course-author {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
+}
+.lms4wp-course-author p {
+  margin: 0;
+}
+.lms4wp-course-author__photo {
+  flex: none;
+  line-height: 0;
+}
+.lms4wp-course-author__photo img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.lms4wp-course-author__line {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.lms4wp-course-author__label {
+  color: #5f6368;
+}
+.lms4wp-course-author__name {
+  color: var(--wp--preset--color--contrast, #1a1a1a);
+  font-weight: 600;
+  text-decoration: none;
+}
+.lms4wp-course-author__name:hover {
+  color: var(--lms4wp-accent, var(--wp--preset--color--primary, #0073aa));
+}
+.lms4wp-course-author__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  color: #5f6368;
+  font-size: 0.8125rem;
+}
+.lms4wp-course-author__meta span + span::before {
+  margin-right: 0.5rem;
+  content: "·";
 }
 
 /*# sourceMappingURL=course.css.map */
