@@ -212,7 +212,7 @@ class Course
 
 		$woocommerce_product_id = get_post_meta($post->ID, '_lms4wp_woocommerce_product_id', true);
 		$guest_lessons = \ForWP\LMS\Content\LessonAccess::guestLessons($post->ID);
-		// Guest access and prerequisites come from the course Markdown (front-matter) only: read-only here.
+		// Prerequisites come from the course Markdown (front-matter) only: read-only here.
 		$prerequisites = \ForWP\LMS\Content\CourseRelations::prerequisites($post->ID);
 		?>
 		<table class="form-table">
@@ -223,9 +223,9 @@ class Course
 					</label>
 				</th>
 				<td>
-					<strong><?php echo esc_html((string) $guest_lessons); ?></strong>
+					<input type="number" min="0" step="1" class="small-text" name="lms4wp_guest_lessons" id="lms4wp_guest_lessons" value="<?php echo esc_attr((string) $guest_lessons); ?>">
 					<p class="description">
-						<?php esc_html_e('First lessons open without sign-in. Set by front-matter "guest_lessons" in the course Markdown.', 'lms4wp'); ?>
+						<?php esc_html_e('First lessons open without sign-in. The first import takes "guest_lessons" from the course Markdown; reimport keeps the value set here.', 'lms4wp'); ?>
 					</p>
 				</td>
 			</tr>
@@ -306,7 +306,12 @@ class Course
 			return;
 		}
 
-		// Course content (guest access, prerequisites, ...) comes from Markdown only; here — the sales link.
+		// Guest access: editable here; reimport keeps it (CourseImporter::hasGuestLessons).
+		if (isset($_POST['lms4wp_guest_lessons']) && $_POST['lms4wp_guest_lessons'] !== '') {
+			update_post_meta($post_id, \ForWP\LMS\Content\LessonAccess::META_GUEST_LESSONS, absint($_POST['lms4wp_guest_lessons']));
+		}
+
+		// Prerequisites come from Markdown only; here — the sales link.
 		if (isset($_POST['lms4wp_woocommerce_product_id'])) {
 			$product_id = absint($_POST['lms4wp_woocommerce_product_id']);
 			if ($product_id > 0) {

@@ -134,8 +134,9 @@ final class CourseImporter
 					'post_excerpt' => (string) ($course['doc']['meta']['excerpt'] ?? ''),
 					'post_status'  => $this->statusFor($course['doc']['meta']),
 				],
-				// Guest access (ADR 0003): front-matter "guest_lessons" → course setting.
-				(isset($course['doc']['meta']['guest_lessons'])
+				// Guest access (ADR 0003): front-matter "guest_lessons" seeds the course setting on the
+				// first import; after that the value edited in Course Settings stays (reimport keeps it).
+				(isset($course['doc']['meta']['guest_lessons']) && !$this->hasGuestLessons($package['slug'])
 					? ['_lms4wp_guest_lessons' => absint($course['doc']['meta']['guest_lessons'])]
 					: []) + $this->seoMetaFor($course['doc']['meta']) + PromoVideo::metaFrom($course['doc']['meta'])
 					+ CourseRelations::metaFrom($course['doc']['meta']) + CourseData::metaFrom($course['doc']['meta']),
@@ -920,6 +921,15 @@ final class CourseImporter
 	/**
 	 * Course post imported from a package slug (0 — none yet).
 	 */
+	/**
+	 * The course already has a guest access value (set by a previous import or in Course Settings).
+	 */
+	private function hasGuestLessons(string $slug): bool
+	{
+		$id = self::findCourseId($slug);
+		return $id > 0 && get_post_meta($id, \ForWP\LMS\Content\LessonAccess::META_GUEST_LESSONS, true) !== '';
+	}
+
 	public static function findCourseId(string $slug): int
 	{
 		$ids = get_posts([
