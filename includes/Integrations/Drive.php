@@ -34,6 +34,7 @@ final class Drive
 		add_filter('forwp_drive_import_postarr', [self::class, 'reuseCourse'], 10, 2);
 		add_action('forwp_drive_document_imported', [self::class, 'onImported'], 20, 2);
 		add_action('lms4wp_import_finished', [self::class, 'writeBack'], 10, 4);
+		add_filter('forwp_drive_markdown_code_fence', [self::class, 'mapFence'], 10, 3);
 	}
 
 	/**
@@ -89,6 +90,28 @@ final class Drive
 			$postarr['post_status'] = (string) get_post_status($existing);
 		}
 		return $postarr;
+	}
+
+	/**
+	 * Drive's own Markdown conversion: ```course-path → lms4wp/course-path block (as MarkdownBlocks does),
+	 * so the course page is right even before the queued course step rebuilds it.
+	 *
+	 * @param string $html     Default pre/code markup.
+	 * @param string $code     Fence body.
+	 * @param string $language Fence language.
+	 */
+	public static function mapFence($html, $code, $language): string
+	{
+		if (strtolower(trim((string) $language)) !== 'course-path') {
+			return (string) $html;
+		}
+		return serialize_block([
+			'blockName'    => 'lms4wp/course-path',
+			'attrs'        => ['spec' => (string) $code],
+			'innerBlocks'  => [],
+			'innerHTML'    => '',
+			'innerContent' => [],
+		]);
 	}
 
 	/**
