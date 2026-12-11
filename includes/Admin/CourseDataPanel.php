@@ -139,6 +139,13 @@ final class CourseDataPanel
 			} else {
 				$add('ok', sprintf('JSON-LD valid: %d modules, %s', count($schema['hasPart'] ?? []), isset($schema['author']) ? 'author' : 'no author'));
 			}
+			// Module and lesson nodes and their links (same check as "wp lms4wp course schema").
+			foreach (\ForWP\LMS\Frontend\SchemaCheck::course($post) as [$level, $text]) {
+				if (strpos($text, 'Course: no ') === 0) {
+					continue; // Course fields are checked above.
+				}
+				$add($level, $text);
+			}
 		}
 
 		// llms.txt.

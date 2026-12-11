@@ -198,6 +198,61 @@ class CourseCommand
 	}
 
 	/**
+	 * Check the course JSON-LD graph: Course, Module and Lesson nodes and their links.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <slug>
+	 * : Course slug, e.g. woocommerce-development
+	 *
+	 * [--node=<what>]
+	 * : Print a node instead of the check: course, or a module / lesson slug.
+	 *
+	 * @param array<int, string>    $args       Positional arguments.
+	 * @param array<string, mixed> $assoc_args Associative arguments.
+	 */
+	public function schema(array $args, array $assoc_args): void
+	{
+		$course = get_page_by_path(sanitize_title($args[0]), OBJECT, \ForWP\LMS\PostTypes\Course::POST_TYPE);
+		if (!$course instanceof \WP_Post) {
+			\WP_CLI::error(sprintf('No course "%s".', $args[0]));
+		}
+
+		$what = (string) ($assoc_args['node'] ?? '');
+		if ($what !== '') {
+			if ($what === 'course') {
+				$node = \ForWP\LMS\Frontend\CourseSchema::build($course);
+			} else {
+				$post = get_page_by_path(sanitize_title($what), OBJECT, [\ForWP\LMS\PostTypes\Module::POST_TYPE, \ForWP\LMS\PostTypes\Lesson::POST_TYPE]);
+				if (!$post instanceof \WP_Post) {
+					\WP_CLI::error(sprintf('No module or lesson "%s".', $what));
+				}
+				$node = $post->post_type === \ForWP\LMS\PostTypes\Module::POST_TYPE
+					? \ForWP\LMS\Frontend\CourseSchema::buildModule($post)
+					: \ForWP\LMS\Frontend\LessonSchema::build($post);
+			}
+			\WP_CLI::line((string) wp_json_encode($node, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+			return;
+		}
+
+		$errors = 0;
+		foreach (\ForWP\LMS\Frontend\SchemaCheck::course($course) as [$level, $text]) {
+			if ($level === 'error') {
+				$errors++;
+				\WP_CLI::warning('ERROR ' . $text);
+			} elseif ($level === 'warning') {
+				\WP_CLI::warning($text);
+			} else {
+				\WP_CLI::log($text);
+			}
+		}
+		if ($errors > 0) {
+			\WP_CLI::error(sprintf('%d error(s).', $errors));
+		}
+		\WP_CLI::success('JSON-LD graph is consistent.');
+	}
+
+	/**
 	 * Resolve author: ID, login or email; default — first administrator.
 	 */
 	private function author(string $value): int

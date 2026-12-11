@@ -2,7 +2,7 @@
 
 Верхньорівневі вимоги та рекомендації, узгоджені 3 грудня 2026 року. Це план розвитку, а не перелік уже реалізованих функцій.
 
-Стан звірено з кодом плагіна версії 1.17.0 (4 грудня 2026).
+Стан звірено з кодом плагіна версії 1.21.0 (11 грудня 2026).
 Позначки: `[x]` — є, `[~]` — частково, `[ ]` — немає.
 
 ## 0. Базова передумова — Crawlability & Indexability
@@ -13,45 +13,60 @@
 
 ## 1. Course Architecture & Structure
 
-- [~] Назва, опис, автор, організація, тематика та технології. — назва, опис і автор беруться з полів WP; тематика — таксономії `lms_direction`, `lms_tag` (`includes/PostTypes/Course.php`).
-- [~] Цільова аудиторія, рівень складності, попередні вимоги до знань. — `lms_level`, `_lms4wp_prerequisites` (`includes/PostTypes/Course.php`); аудиторії немає.
-- [ ] Навчальні цілі та очікувані компетенції.
-- [~] Мова, тривалість, форма навчання, вартість та умови доступу. — тривалість уроку `_lms4wp_duration`, `_lms4wp_is_free` (`includes/PostTypes/Lesson.php`), гостьовий доступ (`includes/Content/LessonAccess.php`), продукт WooCommerce; мови немає.
-- [~] Дати публікації й оновлення; інформація про сертифікацію (за наявності). — дати є лише стандартні дати WP; сертифікації немає.
+- [x] Назва, опис, автор, організація, тематика та технології. — назва й опис із полів WP; автор — front-matter `author` + профіль `authors/<login>.md` (`includes/Content/CourseData.php`, `includes/Content/AuthorProfile.php`); організація — назва сайту; тематика — таксономії `lms_direction`, `lms_tag` (`includes/PostTypes/Course.php`).
+- [x] Цільова аудиторія, рівень складності, попередні вимоги до знань. — front-matter `audience`, `requirements` (`includes/Content/CourseData.php`), рівень `lms_level`, курси-передумови (`includes/Content/CourseRelations.php`).
+- [~] Навчальні цілі та очікувані компетенції. — front-matter `skills`, рядок `to:` і outcome модуля в course-path (`includes/Content/CoursePath.php`); заповнено не в усіх курсах.
+- [x] Мова, тривалість, форма навчання, вартість та умови доступу. — front-matter курсу `language`, `duration`, `free` (`includes/Content/CourseData.php`); тривалість уроку `_lms4wp_duration`, `_lms4wp_is_free` (`includes/PostTypes/Lesson.php`); гостьовий доступ (`includes/Content/LessonAccess.php`); продукт WooCommerce; форма — завжди Online.
+- [~] Дати публікації й оновлення; інформація про сертифікацію (за наявності). — стандартні дати WP (є в JSON-LD); сертифікації немає.
 - [x] Ієрархія: Course → Module → Lesson; теми, заняття, тести, завдання, додаткові матеріали — залежно від курсу. — `includes/PostTypes/` (Course, Module, Lesson, Quiz, PracticeCase), `includes/Content/CourseStructure.php`.
-- [x] Послідовність навчання, унікальні URL самостійних сторінок, внутрішні зв’язки та навігація. — `includes/Frontend/Breadcrumbs.php`, `includes/Frontend/LessonToc.php`.
+- [x] Послідовність навчання, унікальні URL самостійних сторінок, внутрішні зв’язки та навігація. — `includes/Frontend/Breadcrumbs.php`, `includes/Frontend/LessonToc.php`; карта курсу з якорем `#course-path`, посилання «Course path» на сторінці модуля (`includes/Blocks/CourseBlocks.php`).
 
 ## 2. Structured Data — Schema.org / JSON-LD
 
-- [ ] Обов’язкова наявність JSON-LD на сторінці курсу в межах вимог LMS4WP. — зараз є лише `BreadcrumbList` (`includes/Frontend/Breadcrumbs.php`).
-- [ ] Типи `Course` та `LearningResource`; зв’язки між курсом, модулями й уроками.
-- [ ] Динамічна генерація на основі фактичних даних пункту 1 та валідація Schema.org.
-- [ ] Повний перелік властивостей і мапінг полів визначити окремо.
+- [x] Обов’язкова наявність JSON-LD на сторінці курсу в межах вимог LMS4WP. — `Course` (`includes/Frontend/CourseSchema.php`), `BreadcrumbList` (`includes/Frontend/Breadcrumbs.php`); з Yoast — у графі Yoast (`WebPage.mainEntity` → `#course`, `provider` → `#organization`), без Yoast — власний скрипт; вимикається `schema: false`.
+- [x] Типи `Course` та `LearningResource`; зв’язки між курсом, модулями й уроками. — `Course.hasPart` → Chapter → `#module` → `#lesson`; сторінка модуля — власний вузол `#module` (`isPartOf` → `#course`), сторінка уроку — `#lesson` (`isPartOf` → `#module`, пункт 2.1); усі `@id` з permalink.
+- [~] Динамічна генерація на основі фактичних даних пункту 1 та валідація Schema.org. — генерація з front-matter і структури; перевірка графа (поля, вузли, зв’язки `@id`) у панелі курсу та `wp lms4wp course schema <slug>` (`includes/Frontend/SchemaCheck.php`, `includes/Admin/CourseDataPanel.php`, `includes/CLI/CourseCommand.php`); зовнішня валідація (validator.schema.org / Rich Results) — лише вручну, API немає.
+- [x] Повний перелік властивостей і мапінг полів визначити окремо. — `docs/SCHEMA-MAPPING.md`.
 
-Скорочений ілюстративний зразок (не витяг із чинного сайту):
+Додатково: `ProfilePage`/`Person` на сторінці автора (`includes/Blocks/AuthorBlocks.php`), `CollectionPage`, `DefinedTerm`, `FAQPage` на сторінках тегів (`includes/Blocks/TagBlocks.php`).
+
+Скорочений фрагмент з локалі (`wp lms4wp course schema woocommerce-development --node=course`, домен замінено на прод):
 
 ```json
 {
   "@context": "https://schema.org",
   "@type": "Course",
-  "name": "WooCommerce Development for WordPress Devs",
-  "provider": {
-    "@type": "Organization",
-    "name": "4WP.dev"
-  },
+  "@id": "https://4wp.dev/courses/woocommerce-development/#course",
+  "name": "Modern WooCommerce Development: HPOS, Block Checkout and Gutenberg",
   "inLanguage": "en",
+  "provider": {
+    "@id": "https://4wp.dev/#organization"
+  },
   "educationalLevel": "Intermediate",
   "isAccessibleForFree": true,
   "hasPart": [
     {
       "@type": "LearningResource",
-      "name": "WooCommerce as a System",
-      "learningResourceType": "Module",
+      "learningResourceType": "Chapter",
+      "@id": "https://4wp.dev/courses/woocommerce-development/#chapter-1",
+      "name": "Inside WooCommerce",
+      "position": 1,
       "hasPart": [
         {
           "@type": "LearningResource",
-          "name": "HPOS",
-          "learningResourceType": "Lesson"
+          "learningResourceType": "Module",
+          "@id": "https://4wp.dev/modules/woocommerce-development-module-1-wc-system/#module",
+          "name": "WooCommerce as a System",
+          "teaches": "Code that survives HPOS",
+          "hasPart": [
+            {
+              "@type": "LearningResource",
+              "learningResourceType": "Lesson",
+              "@id": "https://4wp.dev/lessons/woocommerce-development-lesson-1-1-architecture/#lesson",
+              "name": "Lesson 1.1. Architecture and Tables",
+              "url": "https://4wp.dev/lessons/woocommerce-development-lesson-1-1-architecture/"
+            }
+          ]
         }
       ]
     }
@@ -59,10 +74,23 @@
 }
 ```
 
+### 2.1 JSON-LD окремого уроку
+
+Зразок: `docs/single-lesson-jSOneLD-example.md`. Реалізація: `includes/Frontend/LessonSchema.php` (фільтр `lms4wp_lesson_schema`).
+
+- [x] `WebPage` уроку (граф Yoast): `mainEntity` → `#lesson`, без типу `FAQPage`.
+- [x] Вузол `#lesson`: `LearningResource` + `TechArticle`, `learningResourceType: Lesson`, `position`, `inLanguage`, `isAccessibleForFree`, `isPartOf` → модуль (`<module-url>#module`, як у `CourseSchema`); також `author`, `timeRequired`, дати. Урок, закритий для гостей, — без `hasPart`.
+- [x] `hasPart` — секції H2 уроку як `WebPageElement` (`@id` = якорі з `includes/Frontend/LessonToc.php`).
+- [~] Діаграма → `ImageObject` з прямим URL PNG і описом. — код готовий (атрибути блока `forwp/diagram`: `pngId`, `title`, `description`, `caption`); чекає PNG і опису з 4WP Advanced Code.
+- [~] Код → `SoftwareSourceCode` у своїй секції. — є; окремий JSON-LD 4WP Advanced Code (`includes/class-seo-handler.php`) на уроках ще виводиться (робота в Advanced Code).
+- [~] Практика → `LearningResource` `Exercise`; `mentions` → сторінка інструмента. — `Exercise` є (секція з термінал / IDE / GraphQL блоком); `mentions` чекає окремих сторінок інструментів.
+- [x] Питання уроку → `Question` + `acceptedAnswer` (`Answer`) замість `FAQPage` — питання 4WP FAQ переносяться в секцію уроку на рівні LMS4WP; 4WP FAQ не змінювався.
+- [~] Без Yoast — власний `@graph` LMS4WP (FAQPage 4WP FAQ на уроках вимикається). — реалізовано, на локалі не перевірено (Yoast активний).
+
 ## 3. llms.txt
 
-- [ ] Машиночитаний опис каталогу курсів, короткі описи та посилання на навчальні матеріали.
-- [ ] Актуалізація відповідно до змін каталогу.
+- [x] Машиночитаний опис каталогу курсів, короткі описи та посилання на навчальні матеріали. — `/courses/llms.txt` (каталог) і `/courses/<slug>/llms.txt` (курс: факти, модулі, уроки) (`includes/Frontend/CourseLlms.php`); теги — `includes/Blocks/TagBlocks.php`; вимикається `llms: false`.
+- [x] Актуалізація відповідно до змін каталогу. — генерується динамічно з опублікованих курсів.
 
 Рекомендація AIO; вплив на індексацію або рекомендації AI не гарантований.
 
@@ -86,10 +114,10 @@ API забезпечує інтеграцію, але сам по собі не 
 
 ## 6. E-E-A-T — Experience, Expertise, Authoritativeness, Trustworthiness
 
-- [ ] Обов’язковий профіль автора курсу.
+- [~] Обов’язковий профіль автора курсу. — профіль з `authors/<login>.md`, сторінка автора з блоками `lms4wp/author-profile`, `lms4wp/author-courses` (`includes/Blocks/AuthorBlocks.php`); обов’язковим не є (панель курсу лише попереджає).
 - [ ] Релевантне портфоліо, production-проєкти та практичні кейси.
 - [ ] Посилання на репозиторії або релевантні фрагменти кейсів, пов’язані з матеріалами курсу.
-- [ ] Семантичний зв’язок курсу та профілю автора через Schema.org (`author`, `Person`).
+- [x] Семантичний зв’язок курсу та профілю автора через Schema.org (`author`, `Person`). — `author` у `Course` = `Person` з `AuthorProfile::person()`; `ProfilePage` на сторінці автора.
 - [~] Посилання на авторитетні джерела та офіційну документацію. — лише в Practice Case (`_lms4wp_practice_related_doc_url`, `includes/PostTypes/PracticeCase.php`).
 
 ## 7. Course Versioning & Maintenance

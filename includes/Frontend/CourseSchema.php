@@ -9,6 +9,10 @@
  * audience, skills (teaches), prerequisites, learning paths (isPartOf), duration, price.
  * Off when the course front-matter says "schema: false".
  *
+ * Module pages get their own node (LearningResource "Module", isPartOf → #course, lessons → #lesson).
+ * With Yoast SEO the Course / Module node joins Yoast's graph (WebPage mainEntity, provider → the
+ * site Organization @id); without Yoast the plugin prints its own JSON-LD.
+ *
  * @package ForWP\LMS\Frontend
  */
 
@@ -20,30 +24,155 @@ use ForWP\LMS\Content\PromoVideo;
 use ForWP\LMS\Content\CourseRelations;
 use ForWP\LMS\Content\CourseStructure;
 use ForWP\LMS\PostTypes\Course;
+use ForWP\LMS\PostTypes\Module;
 
 final class CourseSchema
 {
 	public static function init(): void
 	{
+		add_filter('wpseo_schema_graph', [self::class, 'filterYoastGraph'], 20, 2);
 		add_action('wp_head', [self::class, 'print'], 30);
 	}
 
-	public static function print(): void
+	/**
+	 * Course or module node of the current page (standalone form, with @context), or null.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	private static function current(): ?array
 	{
-		if (!is_singular(Course::POST_TYPE)) {
-			return;
+		if (!is_singular([Course::POST_TYPE, Module::POST_TYPE])) {
+			return null;
 		}
 		$post = get_queried_object();
 		if (!$post instanceof \WP_Post || $post->post_status !== 'publish') {
+			return null;
+		}
+		return $post->post_type === Course::POST_TYPE ? self::build($post) : self::buildModule($post);
+	}
+
+	/**
+	 * Without Yoast: own JSON-LD.
+	 */
+	public static function print(): void
+	{
+		if (defined('WPSEO_VERSION')) {
 			return;
 		}
-		$data = self::build($post);
+		$data = self::current();
 		if ($data === null) {
 			return;
 		}
-		echo '<script type="application/ld+json" class="lms4wp-course-schema">'
-			. wp_json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+		$class = $data['@type'] === 'Course' ? 'lms4wp-course-schema' : 'lms4wp-module-schema';
+		echo '<script type="application/ld+json" class="' . esc_attr($class) . '">'
+			. wp_json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG)
 			. "</script>\n";
+	}
+
+	/**
+	 * Yoast graph: the node joins it, WebPage → mainEntity, provider → the site Organization.
+	 *
+	 * @param mixed $graph
+	 * @param mixed $context
+	 * @return mixed
+	 */
+	public static function filterYoastGraph($graph, $context)
+	{
+		if (!is_array($graph)) {
+			return $graph;
+		}
+		$node = self::current();
+		if ($node === null) {
+			return $graph;
+		}
+		unset($node['@context']);
+
+		$organization = '';
+		foreach ($graph as $piece) {
+			$types = is_array($piece) ? (array) ($piece['@type'] ?? []) : [];
+			if (in_array('Organization', $types, true) && !empty($piece['@id'])) {
+				$organization = (string) $piece['@id'];
+				break;
+			}
+		}
+		if ($organization !== '' && isset($node['provider'])) {
+			$node['provider'] = ['@id' => $organization];
+		}
+
+		foreach ($graph as $index => $piece) {
+			if (is_array($piece) && in_array('WebPage', (array) ($piece['@type'] ?? []), true)) {
+				$piece['mainEntity'] = ['@id' => $node['@id']];
+				$graph[$index] = $piece;
+				break;
+			}
+		}
+		$graph[] = $node;
+		return $graph;
+	}
+
+	/**
+	 * Module page node: LearningResource "Module" with its lessons, part of the course.
+	 *
+	 * @return array<string, mixed>|null Null when the module has no course or the course says "schema: false".
+	 */
+	public static function buildModule(\WP_Post $post): ?array
+	{
+		$course_id = (int) $post->post_parent;
+		$course_post = $course_id > 0 ? get_post($course_id) : null;
+		if (!$course_post instanceof \WP_Post || $course_post->post_type !== Course::POST_TYPE) {
+			return null;
+		}
+		$course = CourseData::get($course_id);
+		if (!$course['schema']) {
+			return null;
+		}
+
+		$module = null;
+		foreach (CourseStructure::modules($course_id) as $item) {
+			if ($item['id'] === $post->ID) {
+				$module = $item;
+				break;
+			}
+		}
+		if ($module === null) {
+			return null;
+		}
+
+		$outcome = '';
+		$tags = [];
+		foreach (CoursePath::parse(CoursePath::specOf($course_post))['stages'] as $stage) {
+			foreach ($stage['modules'] as $item) {
+				if ($item['key'] === $module['key']) {
+					$outcome = $item['outcome'];
+					$tags = $item['tags'];
+					break 2;
+				}
+			}
+		}
+
+		$node = ['@context' => 'https://schema.org'] + self::module($module, $outcome, $tags);
+		$node['inLanguage'] = $course['language'];
+		$node['isPartOf'] = ['@id' => (string) get_permalink($course_id) . '#course'];
+		if ($course['free']) {
+			$node['isAccessibleForFree'] = true;
+		}
+		$node['datePublished'] = get_the_date('c', $post);
+		$node['dateModified'] = get_the_modified_date('c', $post);
+		$image = get_the_post_thumbnail_url($post, 'full');
+		if ($image) {
+			$node['image'] = $image;
+		}
+		if ($course['author'] instanceof \WP_User) {
+			$node['author'] = \ForWP\LMS\Content\AuthorProfile::person($course['author']->ID, $course['author_same_as']);
+		}
+
+		/**
+		 * Module JSON-LD before output.
+		 *
+		 * @param array<string, mixed> $node Schema.
+		 * @param \WP_Post             $post Module.
+		 */
+		return (array) apply_filters('lms4wp_module_schema', $node, $post);
 	}
 
 	/**
@@ -234,11 +363,13 @@ final class CourseSchema
 		}
 		$lessons = [];
 		foreach ($module['lessons'] as $lesson) {
+			$lesson_url = (string) get_permalink($lesson);
 			$lessons[] = [
 				'@type'                => 'LearningResource',
 				'learningResourceType' => 'Lesson',
+				'@id'                  => $lesson_url . '#lesson',
 				'name'                 => get_the_title($lesson),
-				'url'                  => (string) get_permalink($lesson),
+				'url'                  => $lesson_url,
 			];
 		}
 		$node['hasPart'] = $lessons;

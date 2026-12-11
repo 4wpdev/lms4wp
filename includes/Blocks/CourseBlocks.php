@@ -49,6 +49,9 @@ if (!defined('ABSPATH')) {
 final class CourseBlocks
 {
 	const STYLE  = 'lms4wp-course';
+
+	/** Id of the course path block on the course page. */
+	const PATH_ANCHOR = 'course-path';
 	const EDITOR = 'lms4wp-course-blocks-editor';
 
 	public static function init(): void
@@ -273,9 +276,12 @@ final class CourseBlocks
 		return $context;
 	}
 
-	private static function wrapper(string $class, string $html, string $tag = 'div'): string
+	/**
+	 * @param array<string, string> $extra More wrapper attributes (e.g. id).
+	 */
+	private static function wrapper(string $class, string $html, string $tag = 'div', array $extra = []): string
 	{
-		return sprintf('<%1$s %2$s>%3$s</%1$s>', $tag, get_block_wrapper_attributes(['class' => $class]), $html);
+		return sprintf('<%1$s %2$s>%3$s</%1$s>', $tag, get_block_wrapper_attributes(['class' => $class] + $extra), $html);
 	}
 
 	private static function button(string $label, string $url, string $style = ''): string
@@ -1136,6 +1142,15 @@ final class CourseBlocks
 				$context['index'] + 1,
 				count($context['modules'])
 			)) . '</span>';
+		// The full map stays on the course page; the module links to it.
+		if (has_block('lms4wp/course-path', $context['course_id'])) {
+			$html .= sprintf(
+				'<a class="lms4wp-module-context__path" href="%s">%s%s</a>',
+				esc_url((string) get_permalink($context['course_id']) . '#' . self::PATH_ANCHOR),
+				Icons::svg('layers', 14),
+				esc_html__('Course path', 'lms4wp')
+			);
+		}
 		return self::wrapper('lms4wp-lesson-context lms4wp-module-context', '<div class="lms4wp-lesson-context__crumbs">' . $html . '</div>', 'nav');
 	}
 
@@ -1339,7 +1354,8 @@ final class CourseBlocks
 			);
 		}
 
-		return self::wrapper('lms4wp-course-path', $ends . '<ol class="lms4wp-course-path__stages">' . $stages . '</ol>', 'section');
+		// Anchor for "Course path" links (module pages, JSON-LD chapters).
+		return self::wrapper('lms4wp-course-path', $ends . '<ol class="lms4wp-course-path__stages">' . $stages . '</ol>', 'section', ['id' => self::PATH_ANCHOR]);
 	}
 
 	/**

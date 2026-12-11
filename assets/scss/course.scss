@@ -839,6 +839,20 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 	}
 }
 
+// Module page: link to the course map (#course-path on the course page).
+.lms4wp-module-context__path {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	margin-left: auto;
+	color: $primary;
+	text-decoration: none;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
 .lms4wp-lesson-context {
 	display: grid;
 	gap: 0.6rem;
@@ -2573,6 +2587,8 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 // Course path: from → to, stages on a dashed rail, module cards with video posters.
 // Colours follow the course accent (front-matter "color").
 .lms4wp-course-path {
+	scroll-margin-top: 6rem;
+
 	--cp-accent: var(--lms4wp-accent, #{$primary});
 	--cp-accent-2: var(--lms4wp-accent-2, #{$primary-dark});
 	margin: 1.5rem 0 3.5rem;
