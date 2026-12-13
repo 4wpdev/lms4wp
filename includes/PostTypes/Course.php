@@ -231,6 +231,19 @@ class Course
 			</tr>
 			<tr>
 				<th scope="row">
+					<label for="lms4wp_planned_lessons">
+						<?php esc_html_e('Planned lessons', 'lms4wp'); ?>
+					</label>
+				</th>
+				<td>
+					<input type="number" min="0" step="1" class="small-text" name="lms4wp_planned_lessons" id="lms4wp_planned_lessons" value="<?php echo esc_attr((string) get_post_meta($post->ID, \ForWP\LMS\Content\CourseData::META_PLANNED_LESSONS, true)); ?>">
+					<p class="description">
+						<?php esc_html_e('Full number of lessons in the finished course: the page shows "3 of 40 lessons" until all are published. Empty: only published lessons. "planned_lessons" in the course Markdown overwrites this on reimport.', 'lms4wp'); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">
 					<label for="lms4wp_woocommerce_product_id">
 						<?php esc_html_e('WooCommerce Product', 'lms4wp'); ?>
 					</label>
@@ -309,6 +322,15 @@ class Course
 		// Guest access: editable here; reimport keeps it (CourseImporter::hasGuestLessons).
 		if (isset($_POST['lms4wp_guest_lessons']) && $_POST['lms4wp_guest_lessons'] !== '') {
 			update_post_meta($post_id, \ForWP\LMS\Content\LessonAccess::META_GUEST_LESSONS, absint($_POST['lms4wp_guest_lessons']));
+		}
+
+		if (isset($_POST['lms4wp_planned_lessons'])) {
+			$planned = absint($_POST['lms4wp_planned_lessons']);
+			if ($planned > 0) {
+				update_post_meta($post_id, \ForWP\LMS\Content\CourseData::META_PLANNED_LESSONS, $planned);
+			} else {
+				delete_post_meta($post_id, \ForWP\LMS\Content\CourseData::META_PLANNED_LESSONS);
+			}
 		}
 
 		// Prerequisites come from Markdown only; here — the sales link.

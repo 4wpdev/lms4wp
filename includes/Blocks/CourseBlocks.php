@@ -25,6 +25,7 @@
 namespace ForWP\LMS\Blocks;
 
 use ForWP\LMS\Content\CourseCompletion;
+use ForWP\LMS\Content\CourseData;
 use ForWP\LMS\Content\CoursePath;
 use ForWP\LMS\Content\CourseRelations;
 use ForWP\LMS\Content\CourseStructure;
@@ -312,8 +313,7 @@ final class CourseBlocks
 			/* translators: %d: number of modules */
 			$items[] = ['layers', sprintf(_n('%d module', '%d modules', $modules, 'lms4wp'), $modules)];
 		}
-		/* translators: %d: number of lessons */
-		$items[] = ['book-open', sprintf(_n('%d lesson', '%d lessons', $lessons, 'lms4wp'), $lessons)];
+		$items[] = ['book-open', CourseData::lessonsLabel($course_id, $lessons)];
 		if (!is_wp_error($levels) && $levels) {
 			$items[] = ['signal', implode(', ', $levels)];
 		}
@@ -333,10 +333,13 @@ final class CourseBlocks
 	public static function renderModuleMeta(array $attributes, string $content, \WP_Block $block): string
 	{
 		$context = self::moduleContext($block);
-		if ($context['module'] === null || !$context['module']['lessons']) {
+		if ($context['module'] === null) {
 			return '';
 		}
 		$lessons = $context['module']['lessons'];
+		if (!$lessons) {
+			return self::wrapper('lms4wp-course-meta lms4wp-module-meta', self::metaItems([['book-open', self::preparingLabel()]]));
+		}
 		$items = [
 			/* translators: %d: number of lessons */
 			['book-open', sprintf(_n('%d lesson', '%d lessons', count($lessons), 'lms4wp'), count($lessons))],
@@ -453,8 +456,13 @@ final class CourseBlocks
 		$free = min(LessonAccess::guestLessons($course_id), $lessons);
 
 		$includes = [];
-		/* translators: 1: lessons, 2: modules */
-		$includes[] = ['book-open', sprintf(__('%1$d lessons in %2$d modules', 'lms4wp'), $lessons, $modules)];
+		$includes[] = ['book-open', sprintf(
+			/* translators: 1: "40 lessons" or "3 of 40 lessons", 2: "13 modules" */
+			__('%1$s in %2$s', 'lms4wp'),
+			CourseData::lessonsLabel($course_id, $lessons),
+			/* translators: %d: number of modules */
+			sprintf(_n('%d module', '%d modules', $modules, 'lms4wp'), $modules)
+		)];
 		if (is_array($terminals) && $terminals) {
 			$includes[] = ['terminal', __('Practice terminal in lessons', 'lms4wp')];
 		}
@@ -580,11 +588,7 @@ final class CourseBlocks
 				. '<span class="lms4wp-related__body">'
 				. '<span class="lms4wp-related__name">' . esc_html(get_the_title($course)) . '</span>'
 				. ($course->post_excerpt !== '' ? '<span class="lms4wp-related__excerpt">' . esc_html(wp_trim_words($course->post_excerpt, 22)) . '</span>' : '')
-				. ($lessons > 0 ? '<span class="lms4wp-related__meta">' . Icons::svg('book-open', 14) . esc_html(sprintf(
-					/* translators: %d: number of lessons */
-					_n('%d lesson', '%d lessons', $lessons, 'lms4wp'),
-					$lessons
-				)) . '</span>' : '')
+				. ($lessons > 0 ? '<span class="lms4wp-related__meta">' . Icons::svg('book-open', 14) . esc_html(CourseData::lessonsLabel($course->ID, $lessons)) . '</span>' : '')
 				. '</span></a></li>';
 		}
 		return self::wrapper(
@@ -792,12 +796,16 @@ final class CourseBlocks
 			}
 			$module_tools = self::toolBadges(array_unique(array_merge([], ...array_values($lesson_tools ?: [[]]))), 'lms4wp-module__tools', $compact);
 			$done = count(array_intersect($ids, $completed_ids));
-			$count_label = $user_id > 0 && $done > 0
+			if ($count === 0) {
+				$count_label = self::preparingLabel();
+			} elseif ($user_id > 0 && $done > 0) {
 				/* translators: 1: completed lessons, 2: lessons in the module */
-				? sprintf(__('%1$d/%2$d', 'lms4wp'), $done, $count)
+				$count_label = sprintf(__('%1$d/%2$d', 'lms4wp'), $done, $count);
+			} else {
 				/* translators: %d: number of lessons */
-				: sprintf(_n('%d lesson', '%d lessons', $count, 'lms4wp'), $count);
-			$html .= '<span class="lms4wp-module__count' . ($done === $count && $count > 0 ? ' is-done' : '') . '">' . esc_html($count_label) . '</span>';
+				$count_label = sprintf(_n('%d lesson', '%d lessons', $count, 'lms4wp'), $count);
+			}
+			$html .= '<span class="lms4wp-module__count' . ($done === $count && $count > 0 ? ' is-done' : '') . ($count === 0 ? ' is-preparing' : '') . '">' . esc_html($count_label) . '</span>';
 			// Tools sit at the right end, next to the chevron.
 			$html .= $module_tools . Icons::svg('chevron-down', 18, 'lms4wp-module__chevron');
 			$html .= '</summary>';
@@ -833,6 +841,14 @@ final class CourseBlocks
 		$html .= '</ol>';
 
 		return self::wrapper('lms4wp-outline' . ($compact ? ' is-compact' : ''), $html, 'nav');
+	}
+
+	/**
+	 * A module that has no published lessons yet.
+	 */
+	private static function preparingLabel(): string
+	{
+		return __('Lessons are being prepared', 'lms4wp');
 	}
 
 	/**
@@ -1157,7 +1173,7 @@ final class CourseBlocks
 	public static function renderModuleLessons(array $attributes, string $content, \WP_Block $block): string
 	{
 		$context = self::moduleContext($block);
-		if ($context['module'] === null || !$context['module']['lessons']) {
+		if ($context['module'] === null) {
 			return '';
 		}
 		$lessons = $context['module']['lessons'];
@@ -1165,6 +1181,14 @@ final class CourseBlocks
 		$heading = (string) ($attributes['heading'] ?? '');
 		if ($heading === '') {
 			$heading = __('Lessons in this module', 'lms4wp');
+		}
+		// The course is published module by module: the note goes away with the first published lesson.
+		if (!$lessons) {
+			return self::wrapper(
+				'lms4wp-module-lessons is-preparing',
+				'<h2 class="lms4wp-module-lessons__heading">' . esc_html($heading) . '</h2><p class="lms4wp-module-lessons__note">' . esc_html(self::preparingLabel()) . '</p>',
+				'section'
+			);
 		}
 
 		$html = '<h2 class="lms4wp-module-lessons__heading">' . esc_html($heading)

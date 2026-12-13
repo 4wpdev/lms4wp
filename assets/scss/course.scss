@@ -1362,6 +1362,13 @@ $sticky-top-admin: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
 		font-weight: 400;
 	}
 
+	&__note {
+		margin: 0;
+		padding: 1rem 1.25rem;
+		border: 1px solid $border;
+		color: $muted;
+	}
+
 	&__box {
 		border: 1px solid $border;
 

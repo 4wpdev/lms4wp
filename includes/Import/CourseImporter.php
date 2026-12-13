@@ -34,6 +34,7 @@ final class CourseImporter
 	const META_ORDER         = '_lms4wp_order';
 	const META_IMAGE_SOURCE  = '_lms4wp_image_source'; // On the attachment: package path of the image.
 	const META_IMAGE_HASH    = '_lms4wp_image_hash';   // On the attachment: sha1 of the image file.
+	const META_VIDEO_SOURCE  = '_lms4wp_video_source'; // On the attachment: package path of a [video:file] marker.
 
 	const TAXONOMY_LEVEL = 'lms_level';
 	const TAXONOMY_TAG   = 'lms_tag';
@@ -130,7 +131,7 @@ final class CourseImporter
 				[
 					'post_title'   => $course['title'],
 					'post_name'    => $package['slug'],
-					'post_content' => MarkdownBlocks::convert($course['doc']['body']),
+					'post_content' => $this->withVideos($reader, '', MarkdownBlocks::convert($course['doc']['body']), $course['title']),
 					'post_excerpt' => (string) ($course['doc']['meta']['excerpt'] ?? ''),
 					'post_status'  => $this->statusFor($course['doc']['meta']),
 				],
@@ -138,7 +139,7 @@ final class CourseImporter
 				// first import; after that the value edited in Course Settings stays (reimport keeps it).
 				(isset($course['doc']['meta']['guest_lessons']) && !$this->hasGuestLessons($package['slug'])
 					? ['_lms4wp_guest_lessons' => absint($course['doc']['meta']['guest_lessons'])]
-					: []) + $this->seoMetaFor($course['doc']['meta']) + PromoVideo::metaFrom($course['doc']['meta'])
+					: []) + CourseData::plannedMetaFrom($course['doc']['meta']) + $this->seoMetaFor($course['doc']['meta']) + PromoVideo::metaFrom($course['doc']['meta'])
 					+ CourseRelations::metaFrom($course['doc']['meta']) + CourseData::metaFrom($course['doc']['meta']),
 				$this->termsFor($course['doc']['meta'])
 			);
@@ -160,7 +161,7 @@ final class CourseImporter
 					[
 						'post_title'   => $module['title'],
 						'post_name'    => $package['slug'] . '-' . $module['key'],
-						'post_content' => MarkdownBlocks::convert($module['page']['body']),
+						'post_content' => $this->withVideos($reader, $module['key'] . '/', MarkdownBlocks::convert($module['page']['body']), $module['title']),
 						'post_excerpt' => $module['goal'],
 						'post_status'  => 'publish',
 						'post_parent'  => $course_id,
@@ -220,10 +221,10 @@ final class CourseImporter
 				[
 					'post_title'   => $lesson['title'],
 					'post_name'    => $package['slug'] . '-' . $lesson['slug'],
-					'post_content' => MarkdownBlocks::convert($lesson['doc']['body'], true, [
+					'post_content' => $this->withVideos($reader, $lesson['module'] . '/', MarkdownBlocks::convert($lesson['doc']['body'], true, [
 						'faq_sections' => self::FAQ_SECTIONS,
 						'faq_attrs'    => $faq_attrs[$lesson['module']] ?? [],
-					]),
+					]), $lesson['title']),
 					'post_excerpt' => (string) ($lesson['doc']['meta']['excerpt'] ?? ''),
 					'post_status'  => $this->statusFor($lesson['doc']['meta']),
 					'menu_order'   => $lesson['order'],
@@ -755,12 +756,121 @@ final class CourseImporter
 	}
 
 	/**
+	 * "[video:file.mp4 — Caption]" paragraphs → core/video (file of the package, relative to the document's
+	 * folder); "[video:https://youtu.be/…]" → core/embed. The marker stays when the file cannot be read.
+	 */
+	private function withVideos(PackageReader $reader, string $dir, string $content, string $title): string
+	{
+		if ($this->dry_run || !str_contains($content, '[video:')) {
+			return $content;
+		}
+		return (string) preg_replace_callback(
+			'#<!-- wp:paragraph -->\s*<p>\s*\[video:\s*(.+?)\]\s*</p>\s*<!-- /wp:paragraph -->#u',
+			function (array $m) use ($reader, $dir, $title): string {
+				$marker = trim(html_entity_decode(wp_strip_all_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+				[$file, $caption] = array_map('trim', preg_split('/\s+[—–-]\s+/u', $marker, 2) + [1 => '']);
+				$figcaption = $caption !== '' ? '<figcaption class="wp-element-caption">' . esc_html($caption) . '</figcaption>' : '';
+
+				if (preg_match('#^https?://#i', $file)) {
+					if (!preg_match('#^https?://(?:(?:www|m)\.)?(youtube\.com|youtu\.be|vimeo\.com)/#i', $file, $host)) {
+						return $m[0];
+					}
+					$provider = strtolower($host[1]) === 'vimeo.com' ? 'vimeo' : 'youtube';
+					$attrs = [
+						'url'              => $file,
+						'type'             => 'video',
+						'providerNameSlug' => $provider,
+						'responsive'       => true,
+						'className'        => 'wp-embed-aspect-16-9 wp-has-aspect-ratio',
+					];
+					return '<!-- wp:embed ' . serialize_block_attributes($attrs) . " -->\n"
+						. sprintf('<figure class="wp-block-embed is-type-video is-provider-%1$s wp-block-embed-%1$s wp-embed-aspect-16-9 wp-has-aspect-ratio"><div class="wp-block-embed__wrapper">', $provider)
+						. "\n" . esc_html($file) . "\n</div>" . $figcaption . "</figure>\n<!-- /wp:embed -->";
+				}
+
+				$attachment_id = $this->videoAttachment($reader, $dir . ltrim($file, '/'), $title);
+				$url = $attachment_id > 0 ? (string) wp_get_attachment_url($attachment_id) : '';
+				if ($url === '') {
+					return $m[0];
+				}
+				return '<!-- wp:video {"id":' . $attachment_id . "} -->\n"
+					. '<figure class="wp-block-video"><video controls src="' . esc_url($url) . '"></video>' . $figcaption . "</figure>\n<!-- /wp:video -->";
+			},
+			$content
+		);
+	}
+
+	/**
+	 * Attachment of a package video (0 — not available). Uploaded once: a re-import reuses it, --force
+	 * reads the file again and uploads it only when the content changed.
+	 */
+	private function videoAttachment(PackageReader $reader, string $relative, string $title): int
+	{
+		$source = $reader->slug() . '/' . $relative;
+		$current = $this->findVideo($source);
+		if ($current > 0 && !$this->force) {
+			return $current;
+		}
+
+		$bytes = $reader->read($relative);
+		if (is_wp_error($bytes) || $bytes === '') {
+			($this->log)(sprintf('video   %s: %s', $source, is_wp_error($bytes) ? $bytes->get_error_message() : 'empty file'));
+			return $current;
+		}
+		$hash = sha1($bytes);
+		if ($current > 0 && get_post_meta($current, self::META_IMAGE_HASH, true) === $hash) {
+			return $current;
+		}
+
+		$attachment_id = $this->uploadMedia(basename($relative), $bytes, 0, $title, 'video/');
+		if ($attachment_id === 0) {
+			($this->log)(sprintf('video   %s: upload failed', $source));
+			return $current;
+		}
+		update_post_meta($attachment_id, self::META_VIDEO_SOURCE, $source);
+		update_post_meta($attachment_id, self::META_IMAGE_HASH, $hash);
+		($this->log)(sprintf('video   %s (#%d)', $source, $attachment_id));
+		return $attachment_id;
+	}
+
+	/**
+	 * Last attachment uploaded from a package video whose file is still on the disk (0 — none).
+	 */
+	private function findVideo(string $source): int
+	{
+		$ids = get_posts([
+			'post_type'        => 'attachment',
+			'post_status'      => 'inherit',
+			'posts_per_page'   => 1,
+			'orderby'          => 'ID',
+			'order'            => 'DESC',
+			'fields'           => 'ids',
+			'no_found_rows'    => true,
+			'suppress_filters' => true,
+			'meta_key'         => self::META_VIDEO_SOURCE,
+			'meta_value'       => $source,
+		]);
+		$id = (int) ($ids[0] ?? 0);
+		return $id > 0 && file_exists((string) get_attached_file($id)) ? $id : 0;
+	}
+
+	/**
 	 * Upload image bytes into the media library (0 — failed / not an image).
 	 */
 	private function uploadImage(string $name, string $bytes, int $parent_id, string $title): int
 	{
+		return $this->uploadMedia($name, $bytes, $parent_id, $title, 'image/');
+	}
+
+	/**
+	 * Upload bytes into the media library (0 — failed / another file type).
+	 *
+	 * @param string $kind Allowed MIME prefix: "image/" or "video/".
+	 */
+	private function uploadMedia(string $name, string $bytes, int $parent_id, string $title, string $kind): int
+	{
 		$type = wp_check_filetype($name);
-		if (!is_string($type['type']) || !str_starts_with($type['type'], 'image/')) {
+		if (!is_string($type['type']) || !str_starts_with($type['type'], $kind)) {
 			return 0;
 		}
 		$upload = wp_upload_bits($name, null, $bytes);
@@ -778,8 +888,11 @@ final class CourseImporter
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php'; // wp_read_video_metadata().
 		wp_update_attachment_metadata($attachment_id, wp_generate_attachment_metadata($attachment_id, $upload['file']));
-		update_post_meta($attachment_id, '_wp_attachment_image_alt', $title);
+		if ($kind === 'image/') {
+			update_post_meta($attachment_id, '_wp_attachment_image_alt', $title);
+		}
 		return (int) $attachment_id;
 	}
 
@@ -789,7 +902,8 @@ final class CourseImporter
 		if (is_wp_error($raw)) {
 			return $raw;
 		}
-		return FrontMatter::parse($raw) + ['hash' => sha1($raw)];
+		// "video-v1": files with [video:…] markers re-import once, so the marker becomes a video block.
+		return FrontMatter::parse($raw) + ['hash' => sha1($raw . (str_contains($raw, '[video:') ? '|video-v1' : ''))];
 	}
 
 	/**

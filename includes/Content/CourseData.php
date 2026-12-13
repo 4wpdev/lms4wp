@@ -14,6 +14,7 @@
  *   free: true
  *   schema: true                                        — print Course JSON-LD
  *   llms: true                                          — include in llms.txt
+ *   planned_lessons: 40                                 — full size of a course published part by part
  *
  * @package ForWP\LMS\Content
  */
@@ -26,6 +27,8 @@ use ForWP\LMS\Import\FrontMatter;
 class CourseData
 {
 	const AUDIENCES = ['Developers', 'Clients', 'Site Owners', 'Vibe Coders'];
+
+	const META_PLANNED_LESSONS = '_lms4wp_planned_lessons';
 
 	private const LISTS = [
 		'author_same_as' => '_lms4wp_author_same_as',
@@ -105,6 +108,32 @@ class CourseData
 			'schema'         => self::flag($scalar('schema'), true),
 			'llms'           => self::flag($scalar('llms'), true),
 		];
+	}
+
+	/**
+	 * Planned lessons from front-matter. Without the key the value from Course Settings stays.
+	 *
+	 * @param array<string, mixed> $meta Front-matter.
+	 * @return array<string, int>
+	 */
+	public static function plannedMetaFrom(array $meta): array
+	{
+		return isset($meta['planned_lessons']) ? [self::META_PLANNED_LESSONS => absint($meta['planned_lessons'])] : [];
+	}
+
+	/**
+	 * "3 of 40 lessons" while the course is being published, "40 lessons" once all of them are out
+	 * or the planned number is not set.
+	 */
+	public static function lessonsLabel(int $course_id, int $published): string
+	{
+		$planned = absint(get_post_meta($course_id, self::META_PLANNED_LESSONS, true));
+		if ($planned > $published) {
+			/* translators: 1: published lessons, 2: planned lessons */
+			return sprintf(_n('%1$d of %2$d lesson', '%1$d of %2$d lessons', $planned, 'lms4wp'), $published, $planned);
+		}
+		/* translators: %d: number of lessons */
+		return sprintf(_n('%d lesson', '%d lessons', $published, 'lms4wp'), $published);
 	}
 
 	private static function flag(string $value, bool $default): bool

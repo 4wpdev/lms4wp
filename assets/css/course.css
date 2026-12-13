@@ -533,12 +533,14 @@ details[open] > .lms4wp-module__summary .lms4wp-module__chevron {
   position: sticky;
   top: calc(var(--forwp-header-h, 80px) + 1.5rem);
   max-height: calc(100vh - var(--forwp-header-h, 80px) - 3rem);
-  margin-top: 0;
-  overflow-y: auto;
 }
 .admin-bar .lms4wp-outline.is-compact {
   top: calc(var(--forwp-header-h, 80px) + 1.5rem + 32px);
   max-height: calc(100vh - var(--forwp-header-h, 80px) - 3rem - 32px);
+}
+.lms4wp-outline.is-compact {
+  margin-top: 0;
+  overflow-y: auto;
 }
 .lms4wp-outline.is-compact .lms4wp-outline__heading {
   margin-bottom: 0.75rem;
@@ -1100,6 +1102,12 @@ details[open] > .lms4wp-module__summary .lms4wp-module__chevron {
   color: #5f6368;
   font-size: 0.9375rem;
   font-weight: 400;
+}
+.lms4wp-module-lessons__note {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
+  color: #5f6368;
 }
 .lms4wp-module-lessons__box {
   border: 1px solid var(--wp--preset--color--gray-200, #e5e7eb);
