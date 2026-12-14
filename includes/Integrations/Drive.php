@@ -33,8 +33,29 @@ final class Drive
 		add_filter('forwp_drive_family_plugins', [self::class, 'registerFamily']);
 		add_filter('forwp_drive_import_postarr', [self::class, 'reuseCourse'], 10, 2);
 		add_action('forwp_drive_document_imported', [self::class, 'onImported'], 20, 2);
+		add_filter('forwp_drive_reimport_source', [self::class, 'reimportSource'], 10, 2);
 		add_action('lms4wp_import_finished', [self::class, 'writeBack'], 10, 4);
 		add_filter('forwp_drive_markdown_code_fence', [self::class, 'mapFence'], 10, 3);
+	}
+
+	/**
+	 * Lessons and modules come from the course package: the Reimport button of 4wp-drive re-imports the course.
+	 *
+	 * @param int $source_id Post with the package.
+	 * @param int $post_id   Post being edited.
+	 */
+	public static function reimportSource($source_id, $post_id): int
+	{
+		if ((int) $source_id > 0) {
+			return (int) $source_id;
+		}
+		switch (get_post_type((int) $post_id)) {
+			case 'lms_lesson':
+				return (int) get_post_meta((int) $post_id, CourseImporter::META_COURSE_ID, true);
+			case 'lms_module':
+				return (int) wp_get_post_parent_id((int) $post_id);
+		}
+		return 0;
 	}
 
 	/**
