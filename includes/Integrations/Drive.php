@@ -93,7 +93,7 @@ final class Drive
 	}
 
 	/**
-	 * Drive's own Markdown conversion: ```course-path → lms4wp/course-path block (as MarkdownBlocks does),
+	 * Drive's own Markdown conversion: ```course-path and ```quiz → LMS4WP blocks (as MarkdownBlocks does),
 	 * so the course page is right even before the queued course step rebuilds it.
 	 *
 	 * @param string $html     Default pre/code markup.
@@ -102,11 +102,13 @@ final class Drive
 	 */
 	public static function mapFence($html, $code, $language): string
 	{
-		if (strtolower(trim((string) $language)) !== 'course-path') {
+		$blocks = ['course-path' => 'lms4wp/course-path', 'quiz' => 'lms4wp/quiz'];
+		$name = $blocks[strtolower(trim((string) $language))] ?? '';
+		if ($name === '') {
 			return (string) $html;
 		}
 		return serialize_block([
-			'blockName'    => 'lms4wp/course-path',
+			'blockName'    => $name,
 			'attrs'        => ['spec' => (string) $code],
 			'innerBlocks'  => [],
 			'innerHTML'    => '',

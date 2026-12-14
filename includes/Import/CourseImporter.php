@@ -881,6 +881,8 @@ final class CourseImporter
 		$attachment_id = wp_insert_attachment([
 			'post_mime_type' => $type['type'],
 			'post_title'     => $title,
+			// From the file name: a slug made of the title would take the course URL (media is uploaded first).
+			'post_name'      => sanitize_title(pathinfo($name, PATHINFO_FILENAME)),
 			'post_status'    => 'inherit',
 		], $upload['file'], $parent_id, true);
 		if (is_wp_error($attachment_id)) {

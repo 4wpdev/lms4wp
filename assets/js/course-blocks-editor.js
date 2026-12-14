@@ -15,6 +15,7 @@
 		'lms4wp/course-join',
 		'lms4wp/course-outline',
 		'lms4wp/course-path',
+		'lms4wp/quiz',
 		'lms4wp/course-author',
 		'lms4wp/course-stack',
 		'lms4wp/lesson-context',
@@ -59,6 +60,24 @@
 										checked: !! props.attributes.compact,
 										onChange: function ( value ) {
 											props.setAttributes( { compact: value } );
+										},
+									} )
+								)
+						  )
+						: name === 'lms4wp/quiz'
+						? el(
+								InspectorControls,
+								null,
+								el(
+									PanelBody,
+									{ title: 'Quiz' },
+									el( TextareaControl, {
+										label: 'Questions',
+										help: '? question / + right answer / - wrong answer / > explanation. Source of truth: the lesson .md (re-import overwrites).',
+										value: props.attributes.spec || '',
+										rows: 16,
+										onChange: function ( value ) {
+											props.setAttributes( { spec: value } );
 										},
 									} )
 								)

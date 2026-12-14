@@ -99,6 +99,8 @@ final class MarkdownBlocks
 					$push('<!-- wp:lms4wp/lesson-ide /-->');
 				} elseif ($lang === 'course-path') {
 					$push('<!-- wp:lms4wp/course-path' . self::attrs(['spec' => implode("\n", $code)]) . ' /-->');
+				} elseif ($lang === 'quiz') {
+					$push('<!-- wp:lms4wp/quiz' . self::attrs(['spec' => implode("\n", $code)]) . ' /-->');
 				} elseif ($lang === 'mermaid') {
 					$push(self::diagram(implode("\n", $code)));
 				} else {

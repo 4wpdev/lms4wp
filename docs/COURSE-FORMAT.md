@@ -69,7 +69,7 @@ status: draft
 
 Лише для курсу: `guest_lessons: 3` — скільки перших уроків відкрито без входу (ADR 0003) → `_lms4wp_guest_lessons`. Без поля — значення з налаштувань курсу (за замовчуванням 1).
 
-Лише для курсу: `planned_lessons: 40` — повна кількість уроків у готовому курсі → `_lms4wp_planned_lessons`. Сторінка показує «3 of 40 lessons», доки не опубліковано всі. Без поля лишається значення з Course Settings → Planned lessons. Модуль без опублікованих уроків показує «Lessons are being prepared».
+Лише для курсу: `planned_lessons: 40` — повна кількість уроків у готовому курсі → `_lms4wp_planned_lessons`. Сторінка й плитка показують «40 lessons: 3 ready, 37 in progress», доки не опубліковано всі. Без поля лишається значення з Course Settings → Planned lessons. Модуль без опублікованих уроків показує «Lessons are being prepared».
 
 Відео в тілі курсу, модуля або уроку: `[video:file.mp4]` (файл у теці документа, підпис — після ` — `) → `core/video`; `[video:https://youtu.be/…]` → `core/embed`. Файл завантажується в медіатеку один раз.
 
@@ -194,6 +194,19 @@ status: draft
 - Вимоги ADR 0009 діють і тут: імена файлів і функцій — ті самі, що в тексті «Практики».
 - `run` задачі — симуляція кнопки Run (PHP не виконується): `output` — вивід при успіху; `functions` — відомі функції задачі (виклик зі схожою назвою → `PHP Fatal error: Call to undefined function`). Непройдені правила `check` → рядки `✗` (`output` правила або `hint`).
 
+### Квіз
+
+Fence ```` ```quiz ```` у тілі уроку → блок `lms4wp/quiz`. Перевірка в браузері, відповіді ніде не зберігаються.
+
+```
+? Питання
+- неправильна відповідь
++ правильна відповідь
+> Пояснення: показується після перевірки.
+```
+
+Два й більше `+` — питання з кількома відповідями. `` `code` `` у тексті працює. Питання без `+` або з одним варіантом пропускається.
+
 ### Код-блоки
 
 Мова — з fence (```` ```bash ````; `sh`/`shell`/`zsh` → `bash`, `js` → `javascript`, …). Без мови або невідома — `plaintext`. Автовизначення 4wp-advanced-code не використовується.
@@ -229,3 +242,16 @@ wp lms4wp course verify <path>
 - `--force` — оновлює і незмінені файли.
 - `--dry-run` — лише показує, що буде зроблено.
 - `verify` — нічого не пише; показує `missing`, `changed`, `orphan`, `course`, `module`, `modules`, `commit`. Код виходу 1 при розбіжностях.
+
+## Підписи діаграм
+
+Усередині ```mermaid можна дати тексти коментарями Mermaid (потрібен 4WP Advanced Code 2.7.0+):
+
+```mermaid
+%% title: Abilities in one picture
+%% caption: One list, many callers, the same checks for everyone.
+%% description: Core, the theme and plugins register abilities in one registry.
+flowchart LR
+```
+
+`title` — назва зображення, `caption` — підпис під діаграмою, `description` — alt і опис. Без них береться заголовок і абзац поруч. Зміна текстів не робить PNG застарілим.

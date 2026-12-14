@@ -28,6 +28,7 @@ final class Icons
 		'arrow-left'    => '<path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path>',
 		'arrow-right'   => '<path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path>',
 		'check'         => '<path d="M20 6 9 17l-5-5"></path>',
+		'x'             => '<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>',
 		'circle-check'  => '<circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path>',
 		'chevron-left'  => '<path d="m15 18-6-6 6-6"></path>',
 		'layers'        => '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path>',

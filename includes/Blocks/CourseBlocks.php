@@ -15,6 +15,7 @@
  * - lms4wp/module-lessons  — module page: lessons of the module with progress
  * - lms4wp/module-media    — module page aside: short video, YouTube, continue button, other modules
  * - lms4wp/course-author   — course hero: author photo, name (author page), job title, last update
+ * - lms4wp/quiz            — lesson: self-check questions (```quiz fence), checked in the browser
  * - lms4wp/course-path     — course page: stages → module cards with video posters (```course-path fence)
  * - lms4wp/course-stack    — course page: stack / tools pages, GitHub, articles and videos with the stack tags
  * - lms4wp/module-related  — module page end, guests only: nearest courses (related + same learning path)
@@ -32,6 +33,7 @@ use ForWP\LMS\Content\CourseStructure;
 use ForWP\LMS\Content\LessonAccess;
 use ForWP\LMS\Content\Progress;
 use ForWP\LMS\Content\PromoVideo;
+use ForWP\LMS\Content\QuizSpec;
 use ForWP\LMS\Frontend\Breadcrumbs;
 use ForWP\LMS\Frontend\Icons;
 use ForWP\LMS\Frontend\LessonToc;
@@ -54,6 +56,7 @@ final class CourseBlocks
 	/** Id of the course path block on the course page. */
 	const PATH_ANCHOR = 'course-path';
 	const EDITOR = 'lms4wp-course-blocks-editor';
+	const QUIZ   = 'lms4wp-quiz';
 
 	public static function init(): void
 	{
@@ -77,6 +80,15 @@ final class CourseBlocks
 			['wp-blocks', 'wp-element', 'wp-server-side-render', 'wp-block-editor', 'wp-components', 'wp-i18n'],
 			file_exists(LMS4WP_PATH . $js) ? (string) filemtime(LMS4WP_PATH . $js) : LMS4WP_VERSION,
 			true
+		);
+
+		$quiz_js = 'assets/js/quiz.js';
+		wp_register_script(
+			self::QUIZ,
+			LMS4WP_URL . $quiz_js,
+			[],
+			file_exists(LMS4WP_PATH . $quiz_js) ? (string) filemtime(LMS4WP_PATH . $quiz_js) : LMS4WP_VERSION,
+			['in_footer' => true, 'strategy' => 'defer']
 		);
 
 		$blocks = [
@@ -135,6 +147,11 @@ final class CourseBlocks
 				'renderLessonMedia',
 			],
 			'lesson-cover'   => [__('Lesson Cover', 'lms4wp'), [], 'renderLessonCover'],
+			'quiz'           => [
+				__('Quiz', 'lms4wp'),
+				['spec' => ['type' => 'string', 'default' => '']],
+				'renderQuiz',
+			],
 		];
 
 		foreach ($blocks as $name => [$title, $attributes, $callback]) {
@@ -149,7 +166,7 @@ final class CourseBlocks
 				'style_handles'   => [self::STYLE],
 				'editor_script_handles' => [self::EDITOR],
 				'render_callback' => [self::class, $callback],
-			]);
+			] + ($name === 'quiz' ? ['view_script_handles' => [self::QUIZ]] : []));
 		}
 	}
 
@@ -457,8 +474,8 @@ final class CourseBlocks
 
 		$includes = [];
 		$includes[] = ['book-open', sprintf(
-			/* translators: 1: "40 lessons" or "3 of 40 lessons", 2: "13 modules" */
-			__('%1$s in %2$s', 'lms4wp'),
+			/* translators: 1: "40 lessons" or "40 lessons: 3 ready, 37 in progress", 2: "13 modules" */
+			__('%2$s, %1$s', 'lms4wp'),
 			CourseData::lessonsLabel($course_id, $lessons),
 			/* translators: %d: number of modules */
 			sprintf(_n('%d module', '%d modules', $modules, 'lms4wp'), $modules)
@@ -1380,6 +1397,65 @@ final class CourseBlocks
 
 		// Anchor for "Course path" links (module pages, JSON-LD chapters).
 		return self::wrapper('lms4wp-course-path', $ends . '<ol class="lms4wp-course-path__stages">' . $stages . '</ol>', 'section', ['id' => self::PATH_ANCHOR]);
+	}
+
+	/**
+	 * Self-check quiz from a ```quiz fence (QuizSpec). Checked in the browser, nothing is stored.
+	 */
+	public static function renderQuiz(array $attributes, string $content, \WP_Block $block): string
+	{
+		$items = QuizSpec::parse((string) ($attributes['spec'] ?? ''));
+		if (!$items) {
+			return '';
+		}
+
+		$uid = wp_unique_id('lms4wp-quiz-');
+		$html = '';
+		$answers = '';
+		foreach ($items as $n => $item) {
+			$right = array_filter($item['options'], static fn(array $option): bool => $option['right']);
+			$multiple = count($right) > 1;
+			$options = '';
+			foreach ($item['options'] as $option) {
+				$options .= sprintf(
+					'<label class="lms4wp-quiz__option" data-right="%1$d"><input type="%2$s" name="%3$s" disabled><span>%4$s</span><span class="lms4wp-quiz__mark" aria-hidden="true">%5$s</span></label>',
+					$option['right'] ? 1 : 0,
+					$multiple ? 'checkbox' : 'radio',
+					esc_attr($uid . '-' . $n),
+					self::quizText($option['text']),
+					$option['right'] ? Icons::svg('check', 16) : Icons::svg('x', 16)
+				);
+			}
+			$note = $item['note'] !== '' ? '<p class="lms4wp-quiz__note">' . self::quizText($item['note']) . '</p>' : '';
+			$html .= sprintf(
+				'<li class="lms4wp-quiz__item"><fieldset><legend>%1$s%2$s</legend>%3$s</fieldset>%4$s</li>',
+				self::quizText($item['question']),
+				$multiple ? ' <small>' . esc_html__('Choose all that apply', 'lms4wp') . '</small>' : '',
+				$options,
+				$note
+			);
+			$answers .= '<li>' . implode(', ', array_map(static fn(array $option): string => self::quizText($option['text']), $right)) . $note . '</li>';
+		}
+
+		$inner = '<form><ol class="lms4wp-quiz__list">' . $html . '</ol><div class="lms4wp-quiz__bar">'
+			. '<button type="submit" class="lms4wp-quiz__check">' . esc_html__('Check answers', 'lms4wp') . '</button>'
+			. '<button type="button" class="lms4wp-quiz__reset" hidden>' . esc_html__('Try again', 'lms4wp') . '</button>'
+			. '<p class="lms4wp-quiz__score" role="status"></p></div></form>'
+			. '<noscript><details class="lms4wp-quiz__answers"><summary>' . esc_html__('Answers', 'lms4wp') . '</summary><ol>' . $answers . '</ol></details></noscript>';
+
+		return self::wrapper('lms4wp-quiz', $inner, 'div', [
+			/* translators: 1: right answers, 2: questions */
+			'data-score'  => __('%1$d of %2$d correct', 'lms4wp'),
+			'data-missed' => __('Answer every question first.', 'lms4wp'),
+		]);
+	}
+
+	/**
+	 * Quiz text: plain text with `code`.
+	 */
+	private static function quizText(string $text): string
+	{
+		return (string) preg_replace('/`([^`]+)`/', '<code>$1</code>', esc_html($text));
 	}
 
 	/**

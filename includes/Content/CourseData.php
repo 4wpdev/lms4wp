@@ -122,15 +122,15 @@ class CourseData
 	}
 
 	/**
-	 * "3 of 40 lessons" while the course is being published, "40 lessons" once all of them are out
-	 * or the planned number is not set.
+	 * "40 lessons: 3 ready, 37 in progress" while the course is being published, "40 lessons" once
+	 * all of them are out or the planned number is not set.
 	 */
 	public static function lessonsLabel(int $course_id, int $published): string
 	{
 		$planned = absint(get_post_meta($course_id, self::META_PLANNED_LESSONS, true));
 		if ($planned > $published) {
-			/* translators: 1: published lessons, 2: planned lessons */
-			return sprintf(_n('%1$d of %2$d lesson', '%1$d of %2$d lessons', $planned, 'lms4wp'), $published, $planned);
+			/* translators: 1: planned lessons, 2: published lessons, 3: lessons still being written */
+			return sprintf(__('%1$d lessons: %2$d ready, %3$d in progress', 'lms4wp'), $planned, $published, $planned - $published);
 		}
 		/* translators: %d: number of lessons */
 		return sprintf(_n('%d lesson', '%d lessons', $published, 'lms4wp'), $published);
