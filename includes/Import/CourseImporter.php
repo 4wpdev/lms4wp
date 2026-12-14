@@ -620,6 +620,10 @@ final class CourseImporter
 					}
 					$lesson_doc['hash'] = sha1($lesson_doc['hash'] . '|' . sha1($raw_gql));
 				}
+				// Lessons with a ```quiz fence imported before 1.23.0 keep it as plain code: re-import them once.
+				if (preg_match('/^```quiz\s*$/mi', $lesson_doc['body'])) {
+					$lesson_doc['hash'] = sha1($lesson_doc['hash'] . '|quiz-v1');
+				}
 				$lessons[] = [
 					'source' => $slug . '/' . $key . '/' . $name,
 					'title'  => $lesson_doc['meta']['title'] ?? $lesson_slug,
