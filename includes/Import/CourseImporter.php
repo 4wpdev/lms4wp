@@ -38,6 +38,7 @@ final class CourseImporter
 
 	const TAXONOMY_LEVEL = 'lms_level';
 	const TAXONOMY_TAG   = 'lms_tag';
+	/** Default FAQ section titles; the live list is LMS4WP → Settings → FAQ sections. */
 	const FAQ_SECTIONS   = ["Питання з інтерв'ю", 'Interview Questions', 'FAQ'];
 
 	const COURSE_FILE = 'course-structure.md';
@@ -222,7 +223,7 @@ final class CourseImporter
 					'post_title'   => $lesson['title'],
 					'post_name'    => $package['slug'] . '-' . $lesson['slug'],
 					'post_content' => $this->withVideos($reader, $lesson['module'] . '/', MarkdownBlocks::convert($lesson['doc']['body'], true, [
-						'faq_sections' => self::FAQ_SECTIONS,
+						'faq_sections' => class_exists(\ForWP\LMS\Admin\Settings::class) ? \ForWP\LMS\Admin\Settings::faqSections() : self::FAQ_SECTIONS,
 						'faq_attrs'    => $faq_attrs[$lesson['module']] ?? [],
 					]), $lesson['title']),
 					'post_excerpt' => (string) ($lesson['doc']['meta']['excerpt'] ?? ''),

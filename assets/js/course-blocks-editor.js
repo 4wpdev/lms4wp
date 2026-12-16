@@ -16,6 +16,7 @@
 		'lms4wp/course-outline',
 		'lms4wp/course-path',
 		'lms4wp/quiz',
+		'lms4wp/practice',
 		'lms4wp/course-author',
 		'lms4wp/course-stack',
 		'lms4wp/lesson-context',

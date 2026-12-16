@@ -165,31 +165,49 @@ final class PromoVideo
 	 */
 	public static function renderMedia(int $post_id, string $alt_class = 'lms4wp-promo__image'): string
 	{
+		if (!self::hasVideo($post_id)) {
+			return self::renderImage($post_id, $alt_class);
+		}
+
+		// No <video>/<iframe> on course pages: Google counts a video only on its watch page
+		// (/video/…). Poster + lightbox here; the watch page holds the player and VideoObject.
 		$video = self::get($post_id);
 		$title = get_the_title($post_id);
-		$youtube_id = $video['url'] === '' ? self::youtubeId($video['youtube']) : '';
-		if ($youtube_id !== '') {
-			$embed = 'https://www.youtube-nocookie.com/embed/' . rawurlencode($youtube_id) . '?rel=0&modestbranding=1&playsinline=1';
-			return sprintf(
-				'<figure class="lms4wp-promo__video is-%1$s is-youtube" data-forwp-media-lightbox-host><iframe src="%2$s" title="%3$s" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>%4$s</figure>',
-				esc_attr($video['format']),
-				// enablejsapi: the lightbox pauses this player when it opens the video fullscreen.
-				esc_url($embed . '&enablejsapi=1'),
-				esc_attr($title),
-				self::lightbox('youtube', $embed, $title, $video['format'])
-			);
-		}
-		if ($video['url'] !== '') {
+		$poster_id = (int) get_post_meta($post_id, self::META_POSTER, true);
+		$poster = $poster_id > 0 ? (string) wp_get_attachment_image_url($poster_id, 'large') : '';
+		if ($poster === '') {
 			$poster = (string) get_the_post_thumbnail_url($post_id, 'large');
-			return sprintf(
-				'<figure class="lms4wp-promo__video is-%1$s" data-forwp-media-lightbox-host><video controls playsinline preload="metadata" src="%2$s"%3$s></video>%4$s</figure>',
-				esc_attr($video['format']),
-				esc_url($video['url']),
-				$poster !== '' ? ' poster="' . esc_url($poster) . '"' : '',
-				self::lightbox('video', $video['url'], $title, $video['format'])
-			);
 		}
-		return self::renderImage($post_id, $alt_class);
+		$image = $poster !== ''
+			? '<img src="' . esc_url($poster) . '" alt="' . esc_attr($title) . '" loading="lazy" decoding="async">'
+			: '';
+
+		$page = self::watchPageUrl($post_id);
+		$href = $page !== '' ? $page : $video['youtube'];
+		if ($image !== '' && $href !== '') {
+			$image = '<a class="lms4wp-promo__watch" href="' . esc_url($href) . '"'
+				. ($page === '' ? ' target="_blank" rel="noopener"' : '') . '>' . $image . '</a>';
+		}
+
+		return sprintf(
+			'<figure class="lms4wp-promo__video is-%1$s is-poster" data-forwp-media-lightbox-host>%2$s%3$s</figure>',
+			esc_attr($video['format']),
+			$image,
+			self::lightboxTrigger($post_id)
+		);
+	}
+
+	/**
+	 * Permalink of the published site video page (video_page slug), '' when there is none.
+	 */
+	public static function watchPageUrl(int $post_id): string
+	{
+		$slug = (string) get_post_meta($post_id, self::META_PAGE, true);
+		if ($slug === '' || !post_type_exists('video')) {
+			return '';
+		}
+		$page = get_page_by_path($slug, OBJECT, 'video');
+		return $page instanceof \WP_Post && $page->post_status === 'publish' ? (string) get_permalink($page) : '';
 	}
 
 	/**

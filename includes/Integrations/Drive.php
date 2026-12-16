@@ -7,6 +7,10 @@
  * post; LMS4WP queues the rest (modules, lessons, FAQ, terminals) and writes the result
  * back to meta.json under "lms". Drive knows nothing about LMS — only its public filters are used.
  *
+ * A module folder may carry its own meta.json (cross-posting of the module: dev.to, Hashnode, …).
+ * After the import the module post is linked to it the way Drive links an imported post, and
+ * "forwp_drive_document_imported" fires for it, so 4WP Social reads it like any other package.
+ *
  * @package ForWP\LMS\Integrations
  */
 
@@ -27,6 +31,8 @@ final class Drive
 {
 	const PACKAGE_TYPE = 'lms-course';
 	const PLUGIN_SLUG  = 'lms4wp';
+	/** Drive's link from a post to its meta.json package (Import_Runner::PACKAGE_POST_META). */
+	const DRIVE_PACKAGE_META = '_forwp_drive_package';
 
 	public static function init(): void
 	{
@@ -195,6 +201,8 @@ final class Drive
 		$modules = self::idsBySource('lms_module', (string) $slug);
 		$lessons = self::idsBySource('lms_lesson', (string) $slug);
 
+		self::linkModulePackages($reader->postId(), $modules);
+
 		$issues = (array) ($state['issues'] ?? []);
 		apply_filters('forwp_drive_update_package', null, $reader->postId(), ['lms' => [
 			'state'       => (string) ($state['state'] ?? 'done'),
@@ -206,6 +214,50 @@ final class Drive
 			'errors'      => array_values((array) ($state['errors'] ?? [])),
 			'finished_at' => gmdate('c'),
 		]]);
+	}
+
+	/**
+	 * Module folders with their own meta.json: link each module post to it (Drive's package link,
+	 * folder = course folder + module folder) and tell the listeners it was imported.
+	 *
+	 * @param int                $course_post_id Post that holds the course package.
+	 * @param array<string, int> $modules        "module-1-x/module.md" => module post ID.
+	 */
+	private static function linkModulePackages(int $course_post_id, array $modules): void
+	{
+		$course_link = get_post_meta($course_post_id, self::DRIVE_PACKAGE_META, true);
+		$folder = is_array($course_link) ? trim(str_replace('\\', '/', (string) ($course_link['path'] ?? '')), '/') : '';
+		if ($folder === '' || !$modules) {
+			return;
+		}
+		$files = apply_filters('forwp_drive_package_files', null, $course_post_id, true);
+		if (!is_array($files)) {
+			return;
+		}
+		foreach ($modules as $source => $module_id) {
+			$dir = dirname((string) $source);
+			if ($dir === '.' || !isset($files[$dir . '/meta.json']) || get_post_type((int) $module_id) !== 'lms_module') {
+				continue;
+			}
+			$link = [
+				'source'  => (string) $course_link['source'],
+				'path'    => $folder . '/' . $dir,
+				'schema'  => 0,
+				'file_id' => $folder . '/' . (string) $source,
+			];
+			update_post_meta((int) $module_id, self::DRIVE_PACKAGE_META, $link);
+			$package = apply_filters('forwp_drive_package', null, (int) $module_id, true);
+			if (!is_array($package)) {
+				// Broken or unreadable meta.json: no half-linked module.
+				delete_post_meta((int) $module_id, self::DRIVE_PACKAGE_META);
+				continue;
+			}
+			$link['schema'] = (int) ($package['schema'] ?? 0);
+			update_post_meta((int) $module_id, self::DRIVE_PACKAGE_META, $link);
+
+			/** Same hook as a Drive import: 4WP Social builds the module's cross-posting snapshot. */
+			do_action('forwp_drive_document_imported', (int) $module_id, 0);
+		}
 	}
 
 	/**

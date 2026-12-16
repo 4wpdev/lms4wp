@@ -118,15 +118,7 @@ class Menu
 	 */
 	public function renderSettings(): void
 	{
-		?>
-		<div class="wrap">
-			<h1><?php esc_html_e('LMS4WP Settings', 'lms4wp'); ?></h1>
-			<div class="lms4wp-settings">
-				<p><?php esc_html_e('Settings page will be displayed here.', 'lms4wp'); ?></p>
-				<!-- Settings form will be added later -->
-			</div>
-		</div>
-		<?php
+		Settings::render();
 	}
 
 	/**

@@ -5,7 +5,7 @@
  * Course → modules (LearningResource "Module") → lessons (LearningResource "Lesson"), author (Person),
  * With a course path block (```course-path): Course → chapters (LearningResource "Chapter", one per
  * stage) → modules → lessons; a module carries its outcome (teaches) and its video (VideoObject @id of
- * the site video page, or a full VideoObject for a YouTube-only Short).
+ * the site video page only).
  * audience, skills (teaches), prerequisites, learning paths (isPartOf), duration, price.
  * Off when the course front-matter says "schema: false".
  *
@@ -377,38 +377,16 @@ final class CourseSchema
 	}
 
 	/**
-	 * Module video: @id of the published site video page (its VideoObject lives there), else a full
-	 * VideoObject for a YouTube Short (name, thumbnailUrl, uploadDate, embedUrl), else nothing.
+	 * Module video: @id of the published site video page (its VideoObject lives there), else nothing.
 	 *
 	 * @return array<string, mixed>
 	 */
 	private static function video(int $module_id, string $title): array
 	{
-		$card = PromoVideo::card($module_id);
-		if ($card['page'] !== '') {
-			$page = get_page_by_path($card['page'], OBJECT, 'video');
-			if ($page instanceof \WP_Post && $page->post_status === 'publish') {
-				return ['@id' => (string) get_permalink($page) . '#video'];
-			}
-		}
-
-		$youtube_id = PromoVideo::youtubeId(PromoVideo::get($module_id)['youtube']);
-		$thumb = $card['poster'] > 0 ? (string) wp_get_attachment_image_url($card['poster'], 'full') : '';
-		if ($youtube_id === '' || $thumb === '') {
-			return [];
-		}
-		$video = [
-			'@type'        => 'VideoObject',
-			'name'         => $title,
-			'description'  => trim((string) get_post_field('post_excerpt', $module_id)) ?: $title,
-			'thumbnailUrl' => $thumb,
-			'uploadDate'   => (string) get_post_time('c', true, $card['poster']),
-			'embedUrl'     => 'https://www.youtube.com/embed/' . $youtube_id,
-			'url'          => 'https://www.youtube.com/shorts/' . $youtube_id,
-		];
-		if (preg_match('/^(?:(\d+):)?(\d{1,2}):(\d{2})$/', $card['duration'], $m)) {
-			$video['duration'] = sprintf('PT%s%dM%dS', $m[1] !== '' ? (int) $m[1] . 'H' : '', (int) $m[2], (int) $m[3]);
-		}
-		return $video;
+		// Only a reference: a full VideoObject here makes Google treat the course page as the
+		// video's page ("Video isn't on a watch page").
+		unset($title);
+		$page = PromoVideo::watchPageUrl($module_id);
+		return $page !== '' ? ['@id' => $page . '#video'] : [];
 	}
 }

@@ -27,6 +27,8 @@ final class MarkdownBlocks
 	 * Fence ```terminal: empty → lms4wp/lesson-terminal (chapter terminal.json); with "profile: …" → forwp-advanced-code/terminal.
 	 * Fence ```ide: → lms4wp/lesson-ide (chapter ide.json, ADR 0010).
 	 * Fence ```graphql-terminal: → forwp-advanced-code/graphql with the lesson profile (graphql/<lesson>.json).
+	 * Section "## Practice": its first list → lms4wp/practice (checklist + "ask an AI for a hint"),
+	 * a "**Result:** …" paragraph right after the list goes into the block.
 	 *
 	 * @param string $markdown Markdown without front-matter.
 	 * @param bool   $skip_h1  Drop the first H1 (duplicates post title).
@@ -44,6 +46,9 @@ final class MarkdownBlocks
 		$h1_skipped = !$skip_h1;
 
 		$faq_sections = array_map([self::class, 'normalizeHeading'], $options['faq_sections'] ?? []);
+		$practice_sections = ['practice', 'практика'];
+		$in_practice = false;
+		$practice_index = -1;
 		$faq_attrs = $options['faq_attrs'] ?? [];
 		$in_faq = false;
 		$faq = [];
@@ -57,13 +62,26 @@ final class MarkdownBlocks
 			$blocks[] = $block;
 		};
 
-		$flush = static function () use ($push, &$para, &$list, &$list_ordered, &$quote): void {
+		$flush = static function () use ($push, &$blocks, &$para, &$list, &$list_ordered, &$quote, &$in_practice, &$practice_index): void {
 			if ($para) {
-				$push(self::paragraph(implode(' ', $para)));
+				$text = implode(' ', $para);
+				// "**Result:** …" right after the practice checklist goes into the block.
+				if ($practice_index >= 0 && $practice_index === count($blocks) - 1 && preg_match('/^\*\*(Result|Результат):?\*\*:?\s*(.+)$/u', $text, $rm)) {
+					$blocks[$practice_index] = self::practice(self::$practice_items, self::inline($rm[2]));
+					$practice_index = -2;
+				} else {
+					$push(self::paragraph($text));
+				}
 				$para = [];
 			}
 			if ($list) {
-				$push(self::listBlock($list, $list_ordered));
+				if ($in_practice && $practice_index === -1) {
+					self::$practice_items = array_map([self::class, 'inline'], $list);
+					$push(self::practice(self::$practice_items, ''));
+					$practice_index = count($blocks) - 1;
+				} else {
+					$push(self::listBlock($list, $list_ordered));
+				}
 				$list = [];
 			}
 			if ($quote) {
@@ -125,9 +143,16 @@ final class MarkdownBlocks
 					$close_faq();
 					$blocks[] = self::heading($m[2], $level);
 					$in_faq = $level === 2 && in_array(self::normalizeHeading($m[2]), $faq_sections, true);
+					$in_practice = $level === 2 && in_array(self::normalizeHeading($m[2]), $practice_sections, true);
+					$practice_index = -1;
 					continue;
 				}
 				if ($level === 3 && $in_faq) {
+					// Subheading of the section: first H3, no text of its own, another H3 right after it.
+					if (!$faq && self::nextIsHeading($lines, $i + 1, 3)) {
+						$blocks[] = self::heading($m[2], 3);
+						continue;
+					}
 					$faq[] = ['question' => $m[2], 'answer' => []];
 					continue;
 				}
@@ -186,6 +211,34 @@ final class MarkdownBlocks
 		$close_faq();
 
 		return implode("\n\n", $blocks);
+	}
+
+	/** @var string[] Items of the practice checklist being built (inline HTML). */
+	private static array $practice_items = [];
+
+	/**
+	 * lms4wp/practice: checklist of practice steps (inline HTML) and the expected result.
+	 *
+	 * @param string[] $items
+	 */
+	private static function practice(array $items, string $result): string
+	{
+		return '<!-- wp:lms4wp/practice' . self::attrs(['items' => array_values($items), 'result' => $result]) . ' /-->';
+	}
+
+	/**
+	 * Whether the next non-empty line from $from is a heading of $level.
+	 *
+	 * @param string[] $lines
+	 */
+	private static function nextIsHeading(array $lines, int $from, int $level): bool
+	{
+		for ($j = $from, $n = count($lines); $j < $n; $j++) {
+			if (trim($lines[$j]) !== '') {
+				return (bool) preg_match('/^#{' . $level . '}\s+\S/', $lines[$j]);
+			}
+		}
+		return false;
 	}
 
 	private static function normalizeHeading(string $text): string

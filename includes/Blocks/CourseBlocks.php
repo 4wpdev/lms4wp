@@ -57,6 +57,7 @@ final class CourseBlocks
 	const PATH_ANCHOR = 'course-path';
 	const EDITOR = 'lms4wp-course-blocks-editor';
 	const QUIZ   = 'lms4wp-quiz';
+	const PRACTICE = 'lms4wp-practice';
 
 	public static function init(): void
 	{
@@ -88,6 +89,15 @@ final class CourseBlocks
 			LMS4WP_URL . $quiz_js,
 			[],
 			file_exists(LMS4WP_PATH . $quiz_js) ? (string) filemtime(LMS4WP_PATH . $quiz_js) : LMS4WP_VERSION,
+			['in_footer' => true, 'strategy' => 'defer']
+		);
+
+		$practice_js = 'assets/js/practice.js';
+		wp_register_script(
+			self::PRACTICE,
+			LMS4WP_URL . $practice_js,
+			[],
+			file_exists(LMS4WP_PATH . $practice_js) ? (string) filemtime(LMS4WP_PATH . $practice_js) : LMS4WP_VERSION,
 			['in_footer' => true, 'strategy' => 'defer']
 		);
 
@@ -152,7 +162,16 @@ final class CourseBlocks
 				['spec' => ['type' => 'string', 'default' => '']],
 				'renderQuiz',
 			],
+			'practice'       => [
+				__('Practice', 'lms4wp'),
+				[
+					'items'  => ['type' => 'array', 'default' => [], 'items' => ['type' => 'string']],
+					'result' => ['type' => 'string', 'default' => ''],
+				],
+				'renderPractice',
+			],
 		];
+		$view_scripts = ['quiz' => self::QUIZ, 'practice' => self::PRACTICE];
 
 		foreach ($blocks as $name => [$title, $attributes, $callback]) {
 			register_block_type('lms4wp/' . $name, [
@@ -166,7 +185,7 @@ final class CourseBlocks
 				'style_handles'   => [self::STYLE],
 				'editor_script_handles' => [self::EDITOR],
 				'render_callback' => [self::class, $callback],
-			] + ($name === 'quiz' ? ['view_script_handles' => [self::QUIZ]] : []));
+			] + (isset($view_scripts[$name]) ? ['view_script_handles' => [$view_scripts[$name]]] : []));
 		}
 	}
 
@@ -1397,6 +1416,78 @@ final class CourseBlocks
 
 		// Anchor for "Course path" links (module pages, JSON-LD chapters).
 		return self::wrapper('lms4wp-course-path', $ends . '<ol class="lms4wp-course-path__stages">' . $stages . '</ol>', 'section', ['id' => self::PATH_ANCHOR]);
+	}
+
+	/**
+	 * Practice checklist from the "## Practice" list of a lesson. Ticks are kept in the browser
+	 * (localStorage), nothing is sent. "Ask for a hint" opens an AI app with a ready prompt:
+	 * course, lesson, link and the task. Claude and ChatGPT take the prompt in the URL;
+	 * for Gemini and Codex it is copied to the clipboard first.
+	 */
+	public static function renderPractice(array $attributes, string $content, \WP_Block $block): string
+	{
+		$items = array_values(array_filter(array_map('strval', (array) ($attributes['items'] ?? [])), 'strlen'));
+		if (!$items) {
+			return '';
+		}
+
+		$post_id = self::postId($block);
+		$course_id = self::courseId($block);
+		$rows = '';
+		$tasks = [];
+		foreach ($items as $n => $item) {
+			$rows .= sprintf(
+				'<li class="lms4wp-practice__item"><label><input type="checkbox" data-step="%1$d"><span>%2$s</span></label></li>',
+				$n,
+				wp_kses_post($item)
+			);
+			$tasks[] = ($n + 1) . '. ' . trim(html_entity_decode(wp_strip_all_tags($item), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+		}
+
+		$result = (string) ($attributes['result'] ?? '');
+		$result_html = $result !== '' ? '<p class="lms4wp-practice__result"><strong>' . esc_html__('Result:', 'lms4wp') . '</strong> ' . wp_kses_post($result) . '</p>' : '';
+
+		$prompt = sprintf(
+			/* translators: 1: course title, 2: lesson title, 3: lesson URL, 4: practice steps */
+			__("I'm taking the course \"%1\$s\" and I'm on the lesson \"%2\$s\" (%3\$s). I can't figure out how to do the practice task. Show me step by step.\n\nTask:\n%4\$s", 'lms4wp'),
+			$course_id ? get_the_title($course_id) : '',
+			$post_id ? get_the_title($post_id) : '',
+			$post_id ? get_permalink($post_id) : '',
+			implode("\n", $tasks)
+		);
+		$prompt = html_entity_decode($prompt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+		$agents = [
+			'claude'  => ['Claude', 'https://claude.ai/new?q=' . rawurlencode($prompt), false],
+			'chatgpt' => ['ChatGPT', 'https://chatgpt.com/?q=' . rawurlencode($prompt), false],
+			'gemini'  => ['Gemini', 'https://gemini.google.com/app', true],
+			'codex'   => ['Codex', 'https://chatgpt.com/codex', true],
+		];
+		$links = '';
+		foreach ($agents as $key => [$label, $url, $copy]) {
+			$links .= sprintf(
+				'<a class="lms4wp-practice__agent" href="%1$s" target="_blank" rel="noopener noreferrer" data-agent="%2$s"%3$s>%4$s</a>',
+				esc_url($url),
+				esc_attr($key),
+				$copy ? ' data-copy="1"' : '',
+				esc_html($label)
+			);
+		}
+
+		$inner = '<ul class="lms4wp-practice__list">' . $rows . '</ul>' . $result_html
+			. '<div class="lms4wp-practice__bar"><p class="lms4wp-practice__progress" role="status"></p>'
+			. '<details class="lms4wp-practice__hint"><summary>' . esc_html__('Stuck? Ask an AI for a hint', 'lms4wp') . '</summary>'
+			. '<p>' . esc_html__('Opens the AI app with a prompt about this task. For Gemini and Codex the prompt is copied: paste it.', 'lms4wp') . '</p>'
+			. '<div class="lms4wp-practice__agents">' . $links . '</div>'
+			. '<textarea class="lms4wp-practice__prompt" readonly rows="6">' . esc_textarea($prompt) . '</textarea>'
+			. '<p class="lms4wp-practice__copied" role="status"></p></details></div>';
+
+		return self::wrapper('lms4wp-practice', $inner, 'div', [
+			'data-key'    => 'lms4wp-practice-' . $post_id,
+			/* translators: 1: done steps, 2: all steps */
+			'data-done'   => __('%1$d of %2$d done', 'lms4wp'),
+			'data-copied' => __('Prompt copied. Paste it into the chat.', 'lms4wp'),
+		]);
 	}
 
 	/**
