@@ -1169,11 +1169,40 @@ final class CourseBlocks
 			? $link('is-prev', __('Previous lesson', 'lms4wp'), get_the_title($context['prev']), (string) get_permalink($context['prev']))
 			: '<span class="lms4wp-lesson-nav__link is-empty"></span>';
 
-		$html .= $context['next']
-			? $link('is-next', __('Next lesson', 'lms4wp'), get_the_title($context['next']), (string) get_permalink($context['next']))
-			: $link('is-next', __('Finish the course', 'lms4wp'), CourseCompletion::data($context['course_id'])['title'], CourseCompletion::url($context['course_id']));
+		$next_module = $context['next'] ? null : self::nextModule($context['course_id'], self::postId($block));
+		if ($context['next']) {
+			$html .= $link('is-next', __('Next lesson', 'lms4wp'), get_the_title($context['next']), (string) get_permalink($context['next']));
+		} elseif ($next_module) {
+			$html .= $link('is-next', __('Next module', 'lms4wp'), $next_module['title'], (string) get_permalink($next_module['id']));
+		} else {
+			$html .= $link('is-next', __('Finish the course', 'lms4wp'), CourseCompletion::data($context['course_id'])['title'], CourseCompletion::url($context['course_id']));
+		}
 
 		return self::wrapper('lms4wp-lesson-nav', $html, 'nav');
+	}
+
+	/**
+	 * Module after the lesson's module (null — the lesson is in the last module).
+	 * A course published part by part must not offer "Finish the course" while modules remain.
+	 *
+	 * @return array{id: int, title: string}|null
+	 */
+	private static function nextModule(int $course_id, int $lesson_id): ?array
+	{
+		$current = Module::forLesson($lesson_id);
+		if ($current <= 0) {
+			return null;
+		}
+
+		$found = false;
+		foreach (CourseStructure::modules($course_id) as $module) {
+			if ($found && $module['id'] > 0) {
+				return ['id' => $module['id'], 'title' => $module['title']];
+			}
+			$found = $found || $module['id'] === $current;
+		}
+
+		return null;
 	}
 
 	public static function renderModuleContext(array $attributes, string $content, \WP_Block $block): string
