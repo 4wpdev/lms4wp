@@ -9,7 +9,8 @@
  * audience, skills (teaches), prerequisites, learning paths (isPartOf), duration, price.
  * Off when the course front-matter says "schema: false".
  *
- * Module pages get their own node (LearningResource "Module", isPartOf → #course, lessons → #lesson).
+ * Module pages get their own node (LearningResource "Module", isPartOf → #chapter-N + #course, lessons →
+ * #lesson, keywords = the module's focus keyphrases, about = DefinedTerm per item of its "Learn" row).
  * With Yoast SEO the Course / Module node joins Yoast's graph (WebPage mainEntity, provider → the
  * site Organization @id); without Yoast the plugin prints its own JSON-LD.
  *
@@ -138,21 +139,43 @@ final class CourseSchema
 			return null;
 		}
 
+		// Same chapter numbering as build(): only stages with at least one published module count.
+		$published = [];
+		foreach (CourseStructure::modules($course_id) as $item) {
+			if ($item['id'] > 0) {
+				$published[$item['key']] = true;
+			}
+		}
 		$outcome = '';
 		$tags = [];
+		$chapter = 0;
+		$chapters = 0;
+		$placed = [];
 		foreach (CoursePath::parse(CoursePath::specOf($course_post))['stages'] as $stage) {
+			$counted = false;
 			foreach ($stage['modules'] as $item) {
+				if (!isset($published[$item['key']]) || isset($placed[$item['key']])) {
+					continue;
+				}
+				$placed[$item['key']] = true;
+				if (!$counted) {
+					$counted = true;
+					++$chapters;
+				}
 				if ($item['key'] === $module['key']) {
 					$outcome = $item['outcome'];
 					$tags = $item['tags'];
-					break 2;
+					$chapter = $chapters;
 				}
 			}
 		}
 
+		$course_url = (string) get_permalink($course_id);
 		$node = ['@context' => 'https://schema.org'] + self::module($module, $outcome, $tags);
 		$node['inLanguage'] = $course['language'];
-		$node['isPartOf'] = ['@id' => (string) get_permalink($course_id) . '#course'];
+		$node['isPartOf'] = $chapter > 0
+			? [['@id' => $course_url . '#chapter-' . $chapter], ['@id' => $course_url . '#course']]
+			: ['@id' => $course_url . '#course'];
 		if ($course['free']) {
 			$node['isAccessibleForFree'] = true;
 		}
@@ -354,8 +377,16 @@ final class CourseSchema
 		if ($outcome !== '') {
 			$node['teaches'] = $outcome;
 		}
-		if ($tags) {
+		// The module's own focus keyword + keywords (module.md); the path tags only when it has none.
+		$phrases = array_values(array_filter(array_map('trim', explode("\n", (string) get_post_meta($module['id'], '_forwp_seo_focus_keyphrases', true))), 'strlen'));
+		if ($phrases) {
+			$node['keywords'] = implode(', ', $phrases);
+		} elseif ($tags) {
 			$node['keywords'] = implode(', ', $tags);
+		}
+		$about = self::learnTerms((int) $module['id']);
+		if ($about) {
+			$node['about'] = $about;
 		}
 		$video = self::video($module['id'], $module['title']);
 		if ($video) {
@@ -374,6 +405,27 @@ final class CourseSchema
 		}
 		$node['hasPart'] = $lessons;
 		return $node;
+	}
+
+	/**
+	 * Topics of a module page: the "Learn" row of its intro table (module.md: | **Learn** | `wp_posts`, … |).
+	 *
+	 * @return array<int, array<string, string>> DefinedTerm nodes, empty when the row is missing.
+	 */
+	private static function learnTerms(int $module_id): array
+	{
+		$content = (string) get_post_field('post_content', $module_id);
+		if (!preg_match('#<t[dh][^>]*>\s*(?:<strong>)?\s*Learn\s*(?:</strong>)?\s*</t[dh]>\s*<td[^>]*>(.*?)</td>#is', $content, $match)) {
+			return [];
+		}
+		$terms = [];
+		foreach (explode(',', wp_strip_all_tags(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'))) as $name) {
+			$name = trim($name);
+			if ($name !== '' && !isset($terms[$name])) {
+				$terms[$name] = ['@type' => 'DefinedTerm', 'name' => $name];
+			}
+		}
+		return array_values($terms);
 	}
 
 	/**
