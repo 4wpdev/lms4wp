@@ -27,6 +27,7 @@ final class MarkdownBlocks
 	 * Fence ```terminal: empty → lms4wp/lesson-terminal (chapter terminal.json); with "profile: …" → forwp-advanced-code/terminal.
 	 * Fence ```ide: → lms4wp/lesson-ide (chapter ide.json, ADR 0010).
 	 * Fence ```graphql-terminal: → forwp-advanced-code/graphql with the lesson profile (graphql/<lesson>.json).
+	 * Fence ```sql-terminal: → forwp-advanced-code/sql with the lesson profile (sql/<lesson>.json).
 	 * Section "## Practice": its first list → lms4wp/practice (checklist + "ask an AI for a hint"),
 	 * a "**Result:** …" paragraph right after the list goes into the block.
 	 *
@@ -113,6 +114,8 @@ final class MarkdownBlocks
 					$push(self::terminal($code));
 				} elseif ($lang === 'graphql-terminal') {
 					$push('<!-- wp:forwp-advanced-code/graphql ' . wp_json_encode(['profile' => \ForWP\LMS\Integrations\AdvancedCodeGraphql::PROFILE]) . ' /-->');
+				} elseif ($lang === 'sql-terminal') {
+					$push('<!-- wp:forwp-advanced-code/sql ' . wp_json_encode(['profile' => \ForWP\LMS\Integrations\AdvancedCodeSql::PROFILE]) . ' /-->');
 				} elseif ($lang === 'ide') {
 					$push('<!-- wp:lms4wp/lesson-ide /-->');
 				} elseif ($lang === 'course-path') {

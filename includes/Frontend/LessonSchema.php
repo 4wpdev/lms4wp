@@ -6,7 +6,7 @@
  *
  * - a section with a diagram  → WebPageElement + ImageObject (the diagram's PNG, when it has one)
  * - a section with code       → WebPageElement + SoftwareSourceCode
- * - a section with a terminal / IDE / GraphQL block → LearningResource "Exercise"
+ * - a section with a terminal / IDE / GraphQL / SQL block → LearningResource "Exercise"
  * - a section with an FAQ block → WebPageElement + Question / Answer (no FAQPage on lessons)
  * - any other section         → WebPageElement
  *
@@ -36,6 +36,7 @@ final class LessonSchema
 		'forwp-advanced-code/terminal',
 		'forwp-advanced-code/ide',
 		'forwp-advanced-code/graphql',
+		'forwp-advanced-code/sql',
 		'lms4wp/lesson-terminal',
 		'lms4wp/lesson-ide',
 	];
@@ -44,11 +45,18 @@ final class LessonSchema
 
 	private const FAQ_BLOCK = 'forwp/faq';
 
+	/** @var array<string, true> Diagram images in the lesson graph, by URL: 4WP Advanced Code does not repeat them. */
+	private static array $images = [];
+
 	public static function init(): void
 	{
 		add_filter('wpseo_schema_graph', [self::class, 'filterYoastGraph'], 20, 2);
 		add_action('wp_head', [self::class, 'printJsonLd'], 30);
 		add_action('wp', [self::class, 'detachFaqSchema']);
+		add_filter('forwp_ac_diagram_standalone_images', static fn($items): array => array_values(array_filter(
+			(array) $items,
+			static fn($item): bool => !isset(self::$images[(string) ($item['contentUrl'] ?? '')])
+		)));
 	}
 
 	/**
@@ -287,11 +295,11 @@ final class LessonSchema
 				}
 
 				if ($name === 'forwp/diagram') {
-					$text = trim((string) ($attrs['description'] ?? ''));
+					$image = self::diagramImage($attrs, $post->ID);
+					$text = trim((string) ($image['description'] ?? $attrs['description'] ?? ''));
 					if ($text !== '' && !isset($part['description'])) {
 						$part['description'] = $text;
 					}
-					$image = self::diagramImage($attrs);
 					if ($image) {
 						$children[] = $image;
 					}
@@ -332,8 +340,16 @@ final class LessonSchema
 	 * @param array<string, mixed> $attrs
 	 * @return array<string, mixed>
 	 */
-	private static function diagramImage(array $attrs): array
+	private static function diagramImage(array $attrs, int $post_id): array
 	{
+		// Imported lessons have no title / description in the block: the diagram plugin takes them from the text around.
+		if (method_exists('\ForWP\AdvancedCode\Diagram_Seo', 'image_object')) {
+			$image = \ForWP\AdvancedCode\Diagram_Seo::image_object($post_id, (string) ($attrs['code'] ?? ''));
+			if ($image) {
+				self::$images[(string) $image['contentUrl']] = true;
+				return $image;
+			}
+		}
 		$png = (int) ($attrs['pngId'] ?? 0);
 		$src = $png > 0 ? (string) wp_get_attachment_image_url($png, 'full') : '';
 		if ($src === '') {

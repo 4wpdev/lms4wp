@@ -29,6 +29,7 @@ courses/<course-slug>/
     ├── requirements.md          → пост модуля: title, опис, мета (type: module)
     ├── lesson-plan.md           → не імпортується
     ├── terminal.json            → термінал чаптера (мета модуля _lms4wp_terminal, ADR 0006)
+    ├── sql/<файл уроку>.json   → SQL-термінал уроку (мета уроку _lms4wp_sql)
     └── lesson-<N>-<M>-<slug>.md → Урок (lms_lesson)
 ```
 
@@ -98,6 +99,7 @@ status: draft
 | `_lms4wp_source_commit` | курс | коміт хабу; `-dirty` / `uncommitted` — якщо є незакомічені зміни |
 | `_lms4wp_module_key` | модуль | ключ теки (`module-1-basics`) |
 | `_lms4wp_terminal` | модуль | `terminal.json` чаптера |
+| `_lms4wp_sql` | урок | `sql/<файл уроку>.json` |
 | `_lms4wp_course_id` | урок | ID курсу (наявний ключ) |
 | `lms_module_tax` | урок | термін модуля (тіньова таксономія, ADR 0008) |
 | `_lms4wp_order` | урок | порядок (наявний ключ) |
@@ -193,6 +195,22 @@ status: draft
 - `check`: `function`, `hook`, `returns`, `must` / `must_not` (рядок або `{ text | regex, hint, output, raw }`; `raw: true` — шукати і в коментарях, напр. заголовки плагіна), `success`. Коментарі в коді учня не враховуються. PHP не виконується.
 - Вимоги ADR 0009 діють і тут: імена файлів і функцій — ті самі, що в тексті «Практики».
 - `run` задачі — симуляція кнопки Run (PHP не виконується): `output` — вивід при успіху; `functions` — відомі функції задачі (виклик зі схожою назвою → `PHP Fatal error: Call to undefined function`). Непройдені правила `check` → рядки `✗` (`output` правила або `hint`).
+
+### Практичне завдання → SQL-термінал уроку
+
+В уроці — лише тег:
+
+````markdown
+```sql-terminal
+```
+````
+
+→ блок `forwp-advanced-code/sql` з профілем `lms4wp-lesson-sql`, дані — з `module-<N>-<slug>/sql/<ім'я файлу уроку без .md>.json`.
+
+- Формат JSON: `4wp-advanced-code/assets/data/sql/profiles/_template.json`; правила `check` — на початку `src/blocks/sql/check.js`.
+- `steps` обов'язкові. Тег без файлу або файл без `steps` → імпорт зупиняється з назвою файлу.
+- Перевірка завдань (у теці `4wp-advanced-code`): `npm run check:sql -- <шлях>/sql/*.json` — кожен розв'язок проходить, стартовий запит — ні.
+- Потрібен 4WP Advanced Code з блоком SQL Terminal: спершу реліз плагінів, потім імпорт курсу.
 
 ### Квіз
 

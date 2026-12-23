@@ -31,6 +31,7 @@ final class LessonAccess
 		add_filter('get_the_excerpt', [self::class, 'filterExcerpt'], 1, 2);
 		add_filter('rest_prepare_' . Lesson::POST_TYPE, [self::class, 'filterRest'], 10, 2);
 		add_filter('wp_robots', [self::class, 'filterRobots']);
+		add_filter('forwp_ac_diagrams_viewable', [self::class, 'filterDiagrams'], 10, 3);
 	}
 
 	/**
@@ -101,6 +102,18 @@ final class LessonAccess
 	{
 		$post_id = $post instanceof \WP_Post ? $post->ID : (int) get_the_ID();
 		return $post_id > 0 && !self::canView($post_id) ? '' : $excerpt;
+	}
+
+	/**
+	 * Diagrams of a locked lesson are closed with its content (4WP Advanced Code: REST, GraphQL, sitemap).
+	 *
+	 * @param bool     $viewable
+	 * @param int      $post_id
+	 * @param int|null $user_id
+	 */
+	public static function filterDiagrams($viewable, $post_id = 0, $user_id = null): bool
+	{
+		return $viewable && self::canView((int) $post_id, $user_id === null ? null : (int) $user_id);
 	}
 
 	/**

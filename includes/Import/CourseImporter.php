@@ -30,6 +30,7 @@ final class CourseImporter
 	const META_TERMINAL      = '_lms4wp_terminal'; // On the module post (ADR 0006, 0008).
 	const META_IDE           = '_lms4wp_ide'; // On the module post (ADR 0010).
 	const META_GRAPHQL       = '_lms4wp_graphql'; // On the lesson post: GraphQL Terminal profile (graphql/<lesson>.json).
+	const META_SQL           = '_lms4wp_sql'; // On the lesson post: SQL Terminal profile (sql/<lesson>.json).
 	const META_COURSE_ID     = '_lms4wp_course_id';
 	const META_ORDER         = '_lms4wp_order';
 	const META_IMAGE_SOURCE  = '_lms4wp_image_source'; // On the attachment: package path of the image.
@@ -48,6 +49,7 @@ final class CourseImporter
 	const TERMINAL_FILE = 'terminal.json';
 	const IDE_FILE      = 'ide.json';
 	const GRAPHQL_DIR   = 'graphql';
+	const SQL_DIR       = 'sql';
 	const STATUSES    = ['draft', 'pending', 'private', 'publish'];
 
 	/** @var callable(string): void */
@@ -234,6 +236,7 @@ final class CourseImporter
 					self::META_COURSE_ID => $course_id,
 					self::META_ORDER     => $lesson['order'],
 					self::META_GRAPHQL   => $lesson['graphql'] ?? '',
+					self::META_SQL       => $lesson['sql'] ?? '',
 				] + $this->seoMetaFor($lesson['doc']['meta']),
 				$this->termsFor($lesson['doc']['meta'])
 			);
@@ -305,6 +308,12 @@ final class CourseImporter
 				}
 				if (Module::forLesson($post_id) !== ($module_posts[$item['module']] ?? 0)) {
 					$issues[] = sprintf('module    %s (#%d): wrong module', $item['source'], $post_id);
+				}
+				foreach (['graphql' => self::META_GRAPHQL, 'sql' => self::META_SQL] as $tool => $meta_key) {
+					$site_profile = get_post_meta($post_id, $meta_key, true);
+					if (($site_profile === '' ? null : $site_profile) !== ($item[$tool] ?? null)) {
+						$issues[] = sprintf('%-9s %s (#%d): %s/*.json differs', $tool, $item['source'], $post_id, $tool);
+					}
 				}
 			} elseif (isset($item['key'])) {
 				if ((int) wp_get_post_parent_id($post_id) !== $course_id) {
@@ -621,6 +630,22 @@ final class CourseImporter
 					}
 					$lesson_doc['hash'] = sha1($lesson_doc['hash'] . '|' . sha1($raw_gql));
 				}
+				// Lesson SQL Terminal: <module>/sql/<lesson file>.json (fence ```sql-terminal```).
+				$sql = null;
+				$sql_file = $key . '/' . self::SQL_DIR . '/' . pathinfo($name, PATHINFO_FILENAME) . '.json';
+				if (in_array($sql_file, $files, true)) {
+					$raw_sql = $reader->read($sql_file);
+					if (is_wp_error($raw_sql)) {
+						return $raw_sql;
+					}
+					$sql = json_decode($raw_sql, true);
+					if (!is_array($sql) || empty($sql['steps']) || !is_array($sql['steps'])) {
+						return new \WP_Error('lms4wp_import_sql', sprintf('%s: invalid JSON or no "steps".', $sql_file));
+					}
+					$lesson_doc['hash'] = sha1($lesson_doc['hash'] . '|' . sha1($raw_sql));
+				} elseif (preg_match('/^```sql-terminal\s*$/mi', $lesson_doc['body'])) {
+					return new \WP_Error('lms4wp_import_sql', sprintf('%s/%s has a sql-terminal fence, but there is no %s.', $key, $name, $sql_file));
+				}
 				// Lessons with a ```quiz fence imported before 1.23.0 keep it as plain code: re-import them once.
 				if (preg_match('/^```quiz\s*$/mi', $lesson_doc['body'])) {
 					$lesson_doc['hash'] = sha1($lesson_doc['hash'] . '|quiz-v1');
@@ -633,6 +658,7 @@ final class CourseImporter
 					'order'  => $number * 100 + $lesson_number,
 					'doc'    => $lesson_doc,
 					'graphql' => $graphql,
+					'sql'     => $sql,
 				];
 			}
 		}
